@@ -12,6 +12,7 @@ from pathlib import Path
 from time import perf_counter
 
 from moead_framework.algorithm.fjsp import create_fjsp_moead
+from moead_framework.algorithm.fjsp_dqce import create_fjsp_dqce
 from moead_framework.algorithm.fjsp_qinit import (
     INITIALIZER_MODES,
     build_initializer,
@@ -22,6 +23,7 @@ from moead_framework.algorithm.fjsp_variants import (
     VARIANTS, create_fjsp_variant, population_layout, population_solutions,
 )
 from moead_framework.core.genetic_operator.fjsp import FJSPOperatorConfig
+from moead_framework.core.reinforcement_learning.dqn_agent import DQNConfig
 from moead_framework.problem.fjsp import FJSPProblem
 from moead_framework.tool.result import set_seed
 
@@ -35,6 +37,16 @@ Q_FLAGS = (
     ("--q-progress-bins", "progress_bins", int),
     ("--q-weight-bins", "weight_bins", int),
     ("--q-max-resample", "max_resample", int),
+)
+
+DQN_FLAGS = (
+    ("--lr", "learning_rate", float),
+    ("--gamma", "gamma", float),
+    ("--epsilon", "epsilon", float),
+    ("--batch-size", "batch_size", int),
+    ("--buffer-size", "experience_pool_size", int),
+    ("--epochs", "epochs", int),
+    ("--target-update", "target_update_freq", int),
 )
 
 
@@ -56,17 +68,26 @@ def main():
                         help="Population initialization strategy (baseline keeps original Moead)")
     # Q-learning hyperparameters; omitted values keep the QInitConfig defaults.
     for flag, field, kind in Q_FLAGS:
-        parser.add_argument(flag, dest=field, type=kind, default=None)
+        parser.add_argument(flag, dest=f"q_{field}", type=kind, default=None)
+    parser.add_argument("--dqce", action="store_true", help="Enable parasite population with DQN local search")
+    for flag, field, kind in DQN_FLAGS:
+        parser.add_argument(flag, dest=f"dqn_{field}", type=kind, default=None)
+    parser.add_argument("--no-compaction", action="store_true", help="Disable active compaction in DQCE")
     parser.add_argument("--output", type=Path, help="Save full archive, genes and schedules as a new JSON file")
     args = parser.parse_args()
-    given_q_flags = [flag for flag, field, _ in Q_FLAGS if getattr(args, field) is not None]
+    given_q_flags = [flag for flag, field, _ in Q_FLAGS if getattr(args, f"q_{field}") is not None]
     if args.initializer == "baseline" and given_q_flags:
         parser.error(f"{', '.join(given_q_flags)} require --initializer qlearning or hybrid_q_random")
+    given_dqn_flags = [flag for flag, field, _ in DQN_FLAGS if getattr(args, f"dqn_{field}") is not None]
+    if args.no_compaction:
+        given_dqn_flags.append("--no-compaction")
+    if not args.dqce and given_dqn_flags:
+        parser.error(f"{', '.join(given_dqn_flags)} require --dqce")
     if args.output is not None and args.output.exists():
         parser.error("Output already exists; choose a new filename to preserve the previous run")
     try:
         config = FJSPOperatorConfig(args.crossover, args.mutation)
-        q_raw = {field: getattr(args, field) for _, field, _ in Q_FLAGS if getattr(args, field) is not None}
+        q_raw = {field: getattr(args, f"q_{field}") for _, field, _ in Q_FLAGS if getattr(args, f"q_{field}") is not None}
         settings = dict(variant=args.variant, micro_population_size=args.micro_population_size,
                         partitions=args.partitions, neighbors=args.neighbors, evaluations=args.evaluations,
                         crossover=args.crossover, mutation=args.mutation, initializer=args.initializer)
@@ -79,7 +100,25 @@ def main():
         instance_hash = sha256(args.instance.read_bytes()).hexdigest()
         set_seed(args.seed)
         start = perf_counter()
-        if args.variant != "baseline":
+        dqn_config = None
+        if args.dqce:
+            dqn_raw = {field: getattr(args, f"dqn_{field}")
+                       for _, field, _ in DQN_FLAGS if getattr(args, f"dqn_{field}") is not None}
+            dqn_config = DQNConfig(**dqn_raw)
+            algorithm = create_fjsp_dqce(
+                problem,
+                max_evaluation=args.evaluations,
+                number_of_weight_neighborhood=args.neighbors,
+                partitions=args.partitions,
+                operator_config=config,
+                dqn_config=dqn_config,
+                use_compaction=not args.no_compaction,
+                variant=args.variant,
+                micro_population_size=args.micro_population_size,
+                initializer=args.initializer,
+                q_config=q_config,
+            )
+        elif args.variant != "baseline":
             algorithm = create_fjsp_variant(problem, settings)
         elif args.initializer == "baseline":
             algorithm = create_fjsp_moead(
@@ -94,19 +133,23 @@ def main():
                 partitions=args.partitions, operator_config=config,
                 initializer=build_initializer(args.initializer, q_config=q_config),
             )
-    except (OSError, ValueError, TypeError) as error:
+    except (OSError, ValueError, TypeError, ImportError) as error:
         parser.error(str(error))
 
     archive = sorted(algorithm.run(), key=lambda solution: tuple(solution.F))
     elapsed = perf_counter() - start
     if algorithm.current_eval != problem.evaluation_count or problem.evaluation_count != args.evaluations:
         raise RuntimeError("Algorithm NFE, actual evaluations and requested budget disagree")
-    for solution in archive + population_solutions(algorithm) + algorithm.population:
+    to_validate = archive + population_solutions(algorithm) + algorithm.population
+    if args.dqce:
+        to_validate += algorithm.parasite_population
+    for solution in to_validate:
         problem.validate_solution(solution)
     summary = {
         "instance": problem.instance.name,
         "instance_sha256": instance_hash,
-        "algorithm": "Moead" if args.variant == "baseline" and args.initializer == "baseline" else type(algorithm).__name__,
+        "algorithm": ("Moead" if not args.dqce and args.variant == "baseline" and args.initializer == "baseline"
+                      else type(algorithm).__name__),
         **layout,
         "aggregation": "Tchebycheff",
         "seed": args.seed,
@@ -123,6 +166,11 @@ def main():
         "objective_vectors": [solution.F for solution in archive],
         "all_schedules_valid": True,
     }
+    if args.dqce:
+        summary["dqn"] = asdict(dqn_config)
+        summary["use_compaction"] = not args.no_compaction
+        summary["parasite_size"] = len(algorithm.parasite_population)
+        summary["operator_selection_history"] = algorithm.operator_history
     if args.initializer != "baseline":
         summary["initializer"] = args.initializer
         summary["initializer_stats"] = algorithm.initializer.last_stats

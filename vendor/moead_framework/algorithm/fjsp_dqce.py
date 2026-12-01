@@ -5,6 +5,11 @@ from tempfile import TemporaryDirectory
 from moead_framework.aggregation import *
 from moead_framework.algorithm.fjsp import *
 from moead_framework.algorithm.moead import *
+from moead_framework.algorithm.moead_micro_gwo import MoeadMicroGWO
+from moead_framework.algorithm.moead_qinit import MoeadQInit
+from moead_framework.algorithm.fjsp_qinit import INITIALIZER_MODES, build_initializer
+from moead_framework.algorithm.fjsp_variants import population_layout
+from moead_framework.core.initializer import AbstractInitializer
 from moead_framework.core.genetic_operator import *
 from moead_framework.core.local_search.fjsp_neighborhoods import *
 from moead_framework.core.offspring_generator.fjsp import *
@@ -40,7 +45,13 @@ def _none_dominated_filter(solutions):
     return front
 
 
-class FjspDqceMoead(Moead):
+class DqceMixin:
+    """Host-parasite DQN local search on top of any MOEA/D host.
+
+    Must precede the host class in the bases. The host decides how its residents
+    are stored through `_host_solutions` and `_feedback_to_host`.
+    """
+
     def __init__(self, dqn_config=None, use_compaction=True, **kwargs):
         self.dqn_config = DQNConfig() if dqn_config is None else dqn_config
         if not isinstance(self.dqn_config, DQNConfig):
@@ -49,10 +60,15 @@ class FjspDqceMoead(Moead):
             raise TypeError("use_compaction must be bool")
         super().__init__(**kwargs)
         self.use_compaction = use_compaction
-        self.parasite_population = _none_dominated_filter([deepcopy(sol) for sol in self.population])
+        self.parasite_population = _none_dominated_filter([deepcopy(sol) for sol in self._host_solutions()])
         self.operator_history = []
         self._ls_ops = None
         self._agent = None
+
+    def _host_solutions(self):
+        """All resident solutions of the host (every micro-population member if any)."""
+        all_residents = getattr(self, "all_population_solutions", None)
+        return all_residents() if all_residents is not None else self.population
 
     def _init_rl_components(self):
         if self._ls_ops is None:
@@ -176,7 +192,7 @@ class FjspDqceMoead(Moead):
 
                 self.optimize_sub_problem(sub_problem_index=i)
 
-            host_pf = _none_dominated_filter([deepcopy(sol) for sol in self.population])
+            host_pf = _none_dominated_filter([deepcopy(sol) for sol in self._host_solutions()])
             self.parasite_population = _none_dominated_filter(self.parasite_population + host_pf)
 
             if self.current_eval < self.max_evaluation and self.termination_criteria.test():
@@ -185,8 +201,38 @@ class FjspDqceMoead(Moead):
         return self.ep
 
 
+class FjspDqceMoead(DqceMixin, Moead):
+    """DQCE on the basic MOEA/D host (random initialization, one solution per weight)."""
+
+
+class FjspDqceQInit(DqceMixin, MoeadQInit):
+    """DQCE on MOEA/D with a Q-learning / hybrid population initializer."""
+
+
+class FjspDqceMicroGWO(DqceMixin, MoeadMicroGWO):
+    """DQCE on the micro-population host (optionally with a Q-learning initializer).
+
+    Parasite improvements are fed back to every group by replacing at most its
+    worst resident, with the same rule used for offspring in `update_solutions`.
+    """
+
+    def _evaluate_candidate(self, decision_vector, checkpoint=None):
+        solution = super()._evaluate_candidate(decision_vector, checkpoint=checkpoint)
+        if solution is not None:
+            # z may have changed, which can change the best resident of any group.
+            self.refresh_representatives()
+        return solution
+
+    def _feedback_to_host(self, solution):
+        for group_index in range(self.number_of_weight):
+            self._try_replace_in_group(solution, group_index, self.aggregation_function)
+        self.refresh_representatives()
+
+
 def create_fjsp_dqce(problem, max_evaluation=1000, number_of_weight_neighborhood=10,
-                     partitions=12, operator_config=None, dqn_config=None, use_compaction=True):
+                     partitions=12, operator_config=None, dqn_config=None, use_compaction=True,
+                     variant="baseline", micro_population_size=4, initializer="baseline",
+                     q_config=None):
     if not isinstance(problem, FJSPProblem):
         raise TypeError("problem must be FJSPProblem")
     if problem.evaluation_count:
@@ -200,21 +246,47 @@ def create_fjsp_dqce(problem, max_evaluation=1000, number_of_weight_neighborhood
     if not isinstance(dqn_cfg, DQNConfig):
         raise TypeError("dqn_config must be DQNConfig")
 
+    layout = population_layout({"variant": variant, "partitions": partitions,
+                                "micro_population_size": micro_population_size})
+    if initializer is None:
+        initializer = "baseline"
+    if isinstance(initializer, str):
+        if initializer not in INITIALIZER_MODES:
+            raise ValueError(f"initializer must be one of {INITIALIZER_MODES}")
+        resolved_initializer = (None if initializer == "baseline"
+                                else build_initializer(initializer, q_config=q_config))
+    elif isinstance(initializer, AbstractInitializer):
+        resolved_initializer = initializer
+    else:
+        raise TypeError("initializer must be an AbstractInitializer, mode string, or None")
+
+    common = dict(
+        dqn_config=dqn_cfg,
+        use_compaction=use_compaction,
+        problem=problem,
+        max_evaluation=max_evaluation,
+        number_of_weight_neighborhood=number_of_weight_neighborhood,
+    )
     weights = uniform_weights_2d(partitions)
     with TemporaryDirectory(prefix='moead-fjsp-dqce-') as directory:
         path = Path(directory) / 'weights.ws'
         path.write_text('\n'.join(' '.join(map(str, row)) for row in weights) + '\n', encoding='utf-8')
-        algorithm = FjspDqceMoead(
-            dqn_config=dqn_cfg,
-            use_compaction=use_compaction,
-            problem=problem,
-            max_evaluation=max_evaluation,
-            number_of_weight_neighborhood=number_of_weight_neighborhood,
+        components = dict(
             weight_file=str(path),
             aggregation_function=Tchebycheff,
             genetic_operator=FJSPCrossoverAndMutation,
-            offspring_generator=FJSPOffspringGenerator
+            offspring_generator=FJSPOffspringGenerator,
         )
+        if layout["variant"] != "baseline":
+            algorithm = FjspDqceMicroGWO(
+                **common, **components, micro_population_size=layout["micro_population_size"],
+                parent_selection="grey_wolf" if layout["variant"] == "micro_gwo" else "random",
+                initializer=resolved_initializer,
+            )
+        elif resolved_initializer is not None:
+            algorithm = FjspDqceQInit(**common, **components, initializer=resolved_initializer)
+        else:
+            algorithm = FjspDqceMoead(**common, **components)
     algorithm.offspring_generator.config = config
 
     return algorithm

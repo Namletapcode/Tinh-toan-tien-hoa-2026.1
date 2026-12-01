@@ -15,17 +15,17 @@ import csv
 import json
 from math import comb
 from pathlib import Path
-from statistics import mean, stdev
+from statistics import mean
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "vendor"))
 
-from compare_studies import load_study  # noqa: E402
-from moead_framework.tool.fjsp_experiments import (  # noqa: E402
-    igd_plus, independent_pareto_front, set_coverage,
-)
+from comparison_metrics import pooled_pareto_front as _pooled_pareto_front  # noqa: E402
+from comparison_metrics import reference_pareto_front, sample_std  # noqa: E402
+from moead_framework.tool.fjsp_experiments import igd_plus, set_coverage  # noqa: E402
+from study_io import load_study  # noqa: E402
 
 
 def rank_sum_p_value(a, b):
@@ -61,7 +61,7 @@ def rank_sum_p_value(a, b):
 
 
 def _sd(values):
-    return stdev(values) if len(values) > 1 else 0.0
+    return sample_std(values)
 
 
 def verdict(variant, baseline, higher_is_better, alpha):
@@ -73,7 +73,7 @@ def verdict(variant, baseline, higher_is_better, alpha):
 
 
 def pooled_front(cases):
-    return list(independent_pareto_front([pt for case in cases for pt in case["objective_vectors"]]))
+    return _pooled_pareto_front(cases)
 
 
 # Settings allowed to differ between compared studies: only the initialization strategy.
@@ -117,8 +117,7 @@ def compare(studies, baseline_name, output_dir, alpha=0.05):
     for identifier in instances:
         bounds = loaded[baseline_name][1][identifier]
         by_study = {name: loaded[name][0][identifier] for name in names}
-        reference = list(independent_pareto_front(
-            [pt for cases in by_study.values() for case in cases for pt in case["objective_vectors"]]))
+        reference = reference_pareto_front(*by_study.values())
         fronts = {name: pooled_front(cases) for name, cases in by_study.items()}
         metrics = {}
         for name, cases in by_study.items():

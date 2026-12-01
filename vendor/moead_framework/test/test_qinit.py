@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DATA_MAIN = ROOT / "instance" / "main"
 PROBLEM_MODULE = "moead_framework.problem.fjsp.problem"
 
-SPEC = spec_from_file_location("baseline_validation_runner_qinit", ROOT / "scripts/run_baseline_validation.py")
+SPEC = spec_from_file_location("evaluate_fjsp_runner_qinit", ROOT / "scripts/evaluate_fjsp.py")
 RUNNER = module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
 
@@ -360,9 +360,7 @@ def test_invalid_initializer_or_budget_fails_before_any_nfe(instance):
 # --- 4. Experiment runner, protocol validation, and CLI ---
 
 def test_qinit_validation_protocol_config_is_valid():
-    raw = json.loads((ROOT / "scripts/configs/qinit_validation.json").read_text(encoding="utf-8"))
-    protocol = RUNNER.resolve_protocol_instances(raw, root=ROOT)
-    RUNNER.validate_protocol(protocol)
+    protocol, _ = RUNNER.load_config(ROOT / "scripts/configs/qinit_validation.json", root=ROOT)
     assert len(protocol["instances"]) == 84
     assert protocol["algorithm"]["initializer"] == "hybrid_q_random"
     assert protocol["checkpoints"] == [13, 250, 500, 1000]
@@ -458,7 +456,7 @@ def test_cli_run_fjsp_rejects_q_flags_without_q_initializer():
 @pytest.mark.parametrize("mode", ["baseline", "qlearning", "hybrid_q_random"])
 def test_pilot6_configs_are_valid_and_share_one_protocol(mode):
     raw = json.loads((ROOT / f"scripts/configs/qinit_pilot6_{mode}.json").read_text(encoding="utf-8"))
-    RUNNER.validate_protocol(RUNNER.resolve_protocol_instances(raw, root=ROOT))
+    RUNNER.load_config(ROOT / f"scripts/configs/qinit_pilot6_{mode}.json", root=ROOT)
     assert raw["algorithm"].get("initializer", "baseline") == mode
     assert [entry["id"] for entry in raw["instances"]] == [
         "mk02_loose", "mk06_moderate", "mk09_tight", "03a_loose", "08a_moderate", "12a_tight"]

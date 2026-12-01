@@ -52,7 +52,7 @@ def build(variant="micro_gwo", budget=31):
 
 
 def runner_module():
-    spec = spec_from_file_location("micro_study_runner", ROOT / "scripts/run_baseline_validation.py")
+    spec = spec_from_file_location("micro_study_runner", ROOT / "scripts/evaluate_fjsp.py")
     module = module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -247,15 +247,18 @@ def test_study_resumes_and_rejects_changed_micro_configuration(tmp_path, variant
         runner.run_study(config, tmp_path / "study", resume=True, make_plot=False)
 
 
-def test_protocol_validates_total_population_but_neighborhood_counts_groups():
+def test_protocol_validates_total_population_but_neighborhood_counts_groups(tmp_path):
     runner = runner_module()
     protocol = dict(schema_version=1, algorithm=settings(), seeds=[0], repeat_seed=0,
                     checkpoints=[12, 31], hv_reference=[1.1, 1.1],
                     instances=[dict(id="test", family="test", path=INSTANCE_PATH)])
-    runner.validate_protocol(protocol)
+    cfg = tmp_path / "proto.json"
+    cfg.write_text(json.dumps(protocol), encoding="utf-8")
+    runner.load_config(cfg, root=ROOT)
     protocol["algorithm"]["neighbors"] = 4  # 4 <= 12 residents, but only 3 groups!
-    with pytest.raises(ValueError, match="Neighborhood"):
-        runner.validate_protocol(protocol)
+    cfg.write_text(json.dumps(protocol), encoding="utf-8")
+    with pytest.raises(ValueError, match="neighbors"):
+        runner.load_config(cfg, root=ROOT)
 
 
 @pytest.mark.parametrize("variant", ["micro_gwo", "micro_random"])

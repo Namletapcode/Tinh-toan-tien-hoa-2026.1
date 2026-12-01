@@ -265,7 +265,7 @@ def test_dqce_bad_config_fails_before_any_evaluation(instance, kwargs):
 def test_dqce_cli_exports_replayable_solutions_and_validates_args(tmp_path):
     output = tmp_path / "dqce_run.json"
     command = [
-        sys.executable, str(ROOT / "scripts/run_fjsp_dqce.py"),
+        sys.executable, str(ROOT / "scripts/run_fjsp.py"), "--dqce",
         "--instance", str(DATA_MAIN / "Brandimate1993/Loose/Mk01/Mk01.fjs"),
         "--partitions", "2", "--neighbors", "3", "--evaluations", "30",
         "--buffer-size", "4", "--batch-size", "2", "--target-update", "2",
@@ -292,58 +292,253 @@ def test_dqce_cli_exports_replayable_solutions_and_validates_args(tmp_path):
     assert output.read_bytes() == saved
 
     bad_cli = subprocess.run(
-        [sys.executable, str(ROOT / "scripts/run_fjsp_dqce.py"), "--buffer-size", "0"],
+        [sys.executable, str(ROOT / "scripts/run_fjsp.py"), "--dqce", "--buffer-size", "0"],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
     )
     assert bad_cli.returncode == 2
 
 
 def test_evaluate_dqce_computes_hv_and_matches_greywolf_defaults(tmp_path):
-    from importlib.util import module_from_spec, spec_from_file_location
-
-    spec = spec_from_file_location("evaluate_dqce_mod", ROOT / "scripts/evaluate_dqce.py")
-    mod = module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    assert len(mod.MODERATE_SIX_INSTANCES) == 6
-    assert mod.DEFAULT_SEEDS == list(range(10))
+    cfg_path = tmp_path / "dqce_eval.json"
+    cfg_path.write_text(json.dumps({
+        "schema_version": 1,
+        "study": "test_dqce_eval",
+        "algorithm": {
+            "partitions": 4,
+            "neighbors": 3,
+            "evaluations": 20,
+            "crossover": 0.8,
+            "mutation": 0.05,
+            "dqce": True,
+            "dqn": {"experience_pool_size": 4, "batch_size": 2, "target_update_freq": 2},
+        },
+        "seeds": [0, 1],
+        "repeat_seed": 0,
+        "checkpoints": [5, 20],
+        "hv_reference": [1.1, 1.1],
+        "instances": [
+            {"id": "mk01_moderate", "family": "Brandimate1993",
+             "path": "instance/main/Brandimate1993/Moderate/Mk01/Mk01.fjs"},
+            {"id": "mk02_moderate", "family": "Brandimate1993",
+             "path": "instance/main/Brandimate1993/Moderate/Mk02/Mk02.fjs"},
+        ],
+    }), encoding="utf-8")
 
     out_dir = tmp_path / "eval_out"
     command = [
-        sys.executable, str(ROOT / "scripts/evaluate_dqce.py"),
-        "--instance",
-        str(DATA_MAIN / "Brandimate1993/Moderate/Mk01/Mk01.fjs"),
-        str(DATA_MAIN / "Brandimate1993/Moderate/Mk02/Mk02.fjs"),
-        "--seeds", "0", "1",
-        "--evaluations", "20", "--partitions", "4", "--neighbors", "3",
-        "--buffer-size", "4", "--batch-size", "2", "--target-update", "2",
+        sys.executable, str(ROOT / "scripts/evaluate_fjsp.py"),
+        "--config", str(cfg_path),
         "--output-dir", str(out_dir),
     ]
-    completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
-    stdout_payload = json.loads(completed.stdout)
-    assert stdout_payload["algorithm_config"]["crossover_probability"] == 0.8
-    assert stdout_payload["algorithm_config"]["mutation_probability"] == 0.05
+    subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
     assert (out_dir / "summary.json").is_file()
     assert (out_dir / "summary.csv").is_file()
     assert (out_dir / "summary.md").is_file()
-    assert (out_dir / "per_seed.csv").is_file()
+    assert (out_dir / "validation.json").is_file()
+    assert (out_dir / "completion.json").is_file()
     assert (out_dir / "runs/mk01_moderate_seed0.json").is_file()
     assert (out_dir / "runs/mk02_moderate_seed1.json").is_file()
+    assert (out_dir / "replays/mk01_moderate_seed0.json").is_file()
+    assert (out_dir / "convergence/mk01_moderate.png").is_file()
 
     summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
-    assert summary["seeds"] == [0, 1]
-    assert len(summary["per_seed"]) == 4
+    assert summary["algorithm"]["crossover"] == 0.8
+    assert summary["algorithm"]["mutation"] == 0.05
+    assert summary["primary_runs"] == summary["valid_runs"] == 4
     assert len(summary["summaries"]) == 2
-    assert summary["summaries"] == stdout_payload["summaries"]
     for item in summary["summaries"]:
-        assert 0.0 <= item["hv_mean"] <= 1.0
-        assert item["hv_std"] >= 0.0
+        assert 0.0 <= item["final_hv_mean"] <= 1.0
+        assert item["final_hv_std"] >= 0.0
 
-    # Without --reuse, re-running on the same output-dir is refused.
-    no_reuse = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-    assert no_reuse.returncode == 2
+    # Without --resume, re-running on the same output-dir is refused.
+    no_resume = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert no_resume.returncode != 0
 
-    # With --reuse, existing runs are reused and identical summary is produced.
-    reused = subprocess.run(command + ["--reuse"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
-    reused_payload = json.loads(reused.stdout)
-    assert reused_payload["summaries"] == summary["summaries"]
+    # With --resume, existing runs are reused and identical summary is produced.
+    subprocess.run(command + ["--resume"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    resumed_summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
+    assert resumed_summary["summaries"] == summary["summaries"]
 
+
+def test_dqce_cli_rejects_dqn_flags_without_dqce():
+    bad_dqn = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/run_fjsp.py"), "--buffer-size", "4"],
+        cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+    )
+    assert bad_dqn.returncode == 2
+
+
+
+# --- DQCE combined with micro-population and Q-learning initialization ---
+
+from moead_framework.algorithm.fjsp_dqce import FjspDqceMicroGWO, FjspDqceQInit
+from moead_framework.algorithm.fjsp_variants import population_solutions
+from moead_framework.solution import OneDimensionSolution
+
+COMBO_CLASSES = {
+    ("baseline", "baseline"): FjspDqceMoead,
+    ("baseline", "qlearning"): FjspDqceQInit,
+    ("baseline", "hybrid_q_random"): FjspDqceQInit,
+    ("micro_gwo", "baseline"): FjspDqceMicroGWO,
+    ("micro_gwo", "qlearning"): FjspDqceMicroGWO,
+    ("micro_gwo", "hybrid_q_random"): FjspDqceMicroGWO,
+    ("micro_random", "baseline"): FjspDqceMicroGWO,
+    ("micro_random", "qlearning"): FjspDqceMicroGWO,
+    ("micro_random", "hybrid_q_random"): FjspDqceMicroGWO,
+}
+
+
+@pytest.mark.parametrize("variant,initializer", list(COMBO_CLASSES))
+def test_dqce_combinations_respect_budget_and_archive(instance, variant, initializer):
+    set_seed(9)
+    torch.manual_seed(9)
+    problem = FJSPProblem(instance)
+    seen = []
+    evaluate = problem.evaluate
+
+    def record(x):
+        sol = evaluate(x)
+        seen.append(tuple(sol.F))
+        return sol
+
+    budget = 40
+    with patch.object(problem, "evaluate", side_effect=record) as calls:
+        algorithm = create_fjsp_dqce(
+            problem, max_evaluation=budget, partitions=2, number_of_weight_neighborhood=3,
+            dqn_config=DQNConfig(experience_pool_size=4, batch_size=2, target_update_freq=2),
+            variant=variant, initializer=initializer,
+        )
+        archive = algorithm.run()
+        assert calls.call_count == problem.evaluation_count == budget
+    assert type(algorithm) is COMBO_CLASSES[(variant, initializer)]
+    assert algorithm.current_eval == budget
+    assert {tuple(s.F) for s in archive} == _pareto(seen)
+    for solution in archive + population_solutions(algorithm) + algorithm.population + algorithm.parasite_population:
+        problem.validate_solution(solution)
+    if initializer != "baseline":
+        assert algorithm.initializer.last_stats["population_size"] == (3 if variant == "baseline" else 12)
+    if variant != "baseline":
+        assert [len(group) for group in algorithm.micro_populations] == [4, 4, 4]
+        # Parasites start from every micro resident, not only the representatives.
+        assert len(population_solutions(algorithm)) == 12
+
+
+def test_dqce_micro_feedback_replaces_only_worst_per_group_without_duplicates(instance):
+    set_seed(2)
+    problem = FJSPProblem(instance)
+    algorithm = create_fjsp_dqce(
+        problem, max_evaluation=40, partitions=2, number_of_weight_neighborhood=3,
+        variant="micro_gwo", initializer="qlearning",
+    )
+    algorithm.z = [0, 0]
+    for group, residents in enumerate(algorithm.micro_populations):
+        for slot in range(4):
+            residents[slot] = OneDimensionSolution(np.array([group * 4 + slot]), f=[10 + slot] * 2)
+    algorithm.refresh_representatives()
+    before = [[id(s) for s in group] for group in algorithm.micro_populations]
+    child = OneDimensionSolution(np.array([-1]), f=[1, 1])
+
+    algorithm._feedback_to_host(child)
+    for index, group in enumerate(algorithm.micro_populations):
+        assert len(group) == 4
+        assert [id(s) for s in group[:3]] == before[index][:3]
+        assert group[3].F == [1, 1] and group[3] is not child
+        assert algorithm.population[index].F == [1, 1]
+    # A duplicate gene is rejected: groups and representatives stay unchanged.
+    snapshot = [[id(s) for s in group] for group in algorithm.micro_populations]
+    algorithm._feedback_to_host(OneDimensionSolution(np.array([-1]), f=[0, 0]))
+    assert [[id(s) for s in group] for group in algorithm.micro_populations] == snapshot
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"variant": "unknown"},
+    {"initializer": "unknown"},
+    {"variant": "micro_gwo", "micro_population_size": 3},
+    {"variant": "micro_gwo", "max_evaluation": 11},
+])
+def test_dqce_combination_bad_config_fails_before_any_evaluation(instance, kwargs):
+    problem = FJSPProblem(instance)
+    options = dict(max_evaluation=20, partitions=2, number_of_weight_neighborhood=3)
+    options.update(kwargs)
+    with pytest.raises((ValueError, TypeError)):
+        create_fjsp_dqce(problem, **options)
+    assert problem.evaluation_count == 0
+
+
+def test_dqce_default_arguments_keep_plain_dqce(instance):
+    outcomes = []
+    for extra in ({}, {"variant": "baseline", "initializer": "baseline"}):
+        set_seed(4)
+        torch.manual_seed(4)
+        algorithm = create_fjsp_dqce(
+            FJSPProblem(instance), max_evaluation=40, partitions=2, number_of_weight_neighborhood=3,
+            dqn_config=DQNConfig(experience_pool_size=4, batch_size=2, target_update_freq=2), **extra,
+        )
+        assert type(algorithm) is FjspDqceMoead
+        outcomes.append((sorted((tuple(s.F), tuple(s.decision_vector)) for s in algorithm.run()),
+                         algorithm.operator_history))
+    assert outcomes[0] == outcomes[1]
+
+
+def test_dqce_cli_accepts_micro_variant_with_qinit(tmp_path):
+    output = tmp_path / "combo.json"
+    command = [
+        sys.executable, str(ROOT / "scripts/run_fjsp.py"), "--dqce",
+        "--variant", "micro_gwo", "--initializer", "hybrid_q_random",
+        "--partitions", "2", "--neighbors", "3", "--evaluations", "40",
+        "--buffer-size", "4", "--batch-size", "2", "--target-update", "2",
+        "--output", str(output),
+    ]
+    completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    summary = json.loads(completed.stdout)
+    assert summary["algorithm"] == "FjspDqceMicroGWO"
+    assert summary["population_size"] == 12 and summary["actual_evaluations"] == 40
+    assert summary["initializer"] == "hybrid_q_random" and summary["parasite_size"] > 0
+    stats = summary["initializer_stats"]
+    assert stats["n_random"] + stats["n_qlearning"] == 12
+    data = json.loads(output.read_text(encoding="utf-8"))
+    assert [len(group) for group in data["micro_populations"]] == [4, 4, 4]
+
+
+def test_evaluate_dqce_combination_is_readable_by_compare_studies(tmp_path):
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    instance_entry = [{"id": "mk01_moderate", "family": "Brandimate1993",
+                       "path": "instance/main/Brandimate1993/Moderate/Mk01/Mk01.fjs"}]
+    plain_cfg, combo_cfg = tmp_path / "plain.json", tmp_path / "combo.json"
+    plain_cfg.write_text(json.dumps({
+        "schema_version": 1, "study": "plain",
+        "algorithm": {"partitions": 2, "neighbors": 3, "evaluations": 30, "crossover": 0.8, "mutation": 0.05,
+                      "dqce": True, "dqn": {"experience_pool_size": 4, "batch_size": 2, "target_update_freq": 2}},
+        "seeds": [0, 1], "repeat_seed": None, "checkpoints": [3, 30], "hv_reference": [1.1, 1.1],
+        "instances": instance_entry,
+    }), encoding="utf-8")
+    combo_cfg.write_text(json.dumps({
+        "schema_version": 1, "study": "combo",
+        "algorithm": {"partitions": 2, "neighbors": 3, "evaluations": 30, "crossover": 0.8, "mutation": 0.05,
+                      "variant": "micro_random", "micro_population_size": 4,
+                      "initializer": "qlearning", "q_init": {"alpha": 0.2},
+                      "dqce": True, "dqn": {"experience_pool_size": 4, "batch_size": 2, "target_update_freq": 2}},
+        "seeds": [0, 1], "repeat_seed": None, "checkpoints": [12, 30], "hv_reference": [1.1, 1.1],
+        "instances": instance_entry,
+    }), encoding="utf-8")
+
+    plain, combo = tmp_path / "plain", tmp_path / "combo"
+    subprocess.run([sys.executable, str(ROOT / "scripts/evaluate_fjsp.py"),
+                    "--config", str(plain_cfg), "--output-dir", str(plain)],
+                   cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    subprocess.run([sys.executable, str(ROOT / "scripts/evaluate_fjsp.py"),
+                    "--config", str(combo_cfg), "--output-dir", str(combo)],
+                   cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True)
+    run = json.loads((combo / "runs/mk01_moderate_seed0.json").read_text(encoding="utf-8"))
+    assert run["algorithm"] == "FjspDqceMicroGWO" and run["actual_evaluations"] == 30
+    assert run["population_size"] == 12 and run["variant"] == "micro_random"
+
+    spec = spec_from_file_location("compare_studies_mod", ROOT / "scripts/compare_studies.py")
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    cases, bounds, _ = module.load_study(combo)
+    assert [case["seed"] for case in cases["mk01_moderate"]] == [0, 1] and "mk01_moderate" in bounds
+    rows = module.compare_studies(plain, combo, tmp_path / "compare")
+    assert rows[0]["runs_a"] == rows[0]["runs_b"] == 2
+    assert (tmp_path / "compare/comparison.csv").is_file()

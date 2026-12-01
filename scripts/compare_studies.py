@@ -2,61 +2,32 @@
 
 import argparse
 import csv
-from collections import defaultdict
-from importlib.util import module_from_spec, spec_from_file_location
-import json
 from pathlib import Path
-import re
-from statistics import mean, stdev
+from statistics import mean
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "vendor"))
 
-from moead_framework.tool.fjsp_experiments import (  # noqa: E402
-    igd_plus, independent_pareto_front, set_coverage,
-)
-
-SPEC = spec_from_file_location("baseline_validation_runner", ROOT / "scripts/run_baseline_validation.py")
-RUNNER = module_from_spec(SPEC)
-SPEC.loader.exec_module(RUNNER)
-
-RUN_NAME = re.compile(r"(.+)_seed(\d+)\.json")
+from moead_framework.tool.fjsp_experiments import igd_plus, set_coverage  # noqa: E402
+from comparison_metrics import pooled_pareto_front as _pooled_pareto_front  # noqa: E402
+from comparison_metrics import reference_pareto_front, sample_std  # noqa: E402
+from study_io import load_study as _load_study  # noqa: E402
 
 
 def load_study(study_dir):
-    """Đọc manifest.json và toàn bộ runs/*.json từ một thư mục study."""
-    study_dir = Path(study_dir).resolve()
-    manifest_path = study_dir / "manifest.json"
-    if not manifest_path.is_file():
-        raise ValueError(f"Missing manifest.json in {study_dir}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    bounds = manifest["bounds"]
-    cases_by_instance = defaultdict(list)
-    runs_dir = study_dir / "runs"
-    if not runs_dir.is_dir():
-        raise ValueError(f"Missing runs/ directory in {study_dir}")
-    for path in sorted(runs_dir.glob("*.json")):
-        match = RUN_NAME.fullmatch(path.name)
-        if match is None:
-            raise ValueError(f"Unexpected run filename: {path.name}")
-        identifier, seed = match.group(1), int(match.group(2))
-        case = RUNNER.read_case(path, identifier, seed)
-        cases_by_instance[identifier].append(case)
-    for identifier in cases_by_instance:
-        cases_by_instance[identifier].sort(key=lambda case: case["seed"])
-    return dict(cases_by_instance), bounds, manifest
+    """Load a study through the shared study I/O module."""
+    return _load_study(study_dir)
 
 
 def build_reference_front(cases_a, cases_b):
     """Gộp objective_vectors từ cả 2 bên, lọc Pareto → P*_ref chung."""
-    all_pts = [pt for cases in (cases_a, cases_b) for case in cases for pt in case["objective_vectors"]]
-    return list(independent_pareto_front(all_pts))
+    return reference_pareto_front(cases_a, cases_b)
 
 
 def pooled_pareto_front(cases):
-    points = [pt for case in cases for pt in case["objective_vectors"]]
-    return list(independent_pareto_front(points))
+    return _pooled_pareto_front(cases)
 
 
 def compare_instance(identifier, cases_a, cases_b, bounds):
@@ -72,9 +43,9 @@ def compare_instance(identifier, cases_a, cases_b, bounds):
         "runs_a": len(cases_a),
         "runs_b": len(cases_b),
         "igd_plus_a_mean": mean(igd_a) if igd_a else 0.0,
-        "igd_plus_a_std": stdev(igd_a) if len(igd_a) > 1 else 0.0,
+        "igd_plus_a_std": sample_std(igd_a),
         "igd_plus_b_mean": mean(igd_b) if igd_b else 0.0,
-        "igd_plus_b_std": stdev(igd_b) if len(igd_b) > 1 else 0.0,
+        "igd_plus_b_std": sample_std(igd_b),
         "coverage_a_over_b": set_coverage(pf_a, pf_b),
         "coverage_b_over_a": set_coverage(pf_b, pf_a),
     }, [

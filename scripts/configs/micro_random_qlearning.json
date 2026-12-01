@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "study": "all_main_micro_random_qlearning",
+  "study_date": "2026-11-29",
+  "algorithm": {
+    "partitions": 12,
+    "neighbors": 10,
+    "evaluations": 1000,
+    "crossover": 0.8,
+    "mutation": 0.05,
+    "variant": "micro_random",
+    "micro_population_size": 4,
+    "initializer": "qlearning"
+  },
+  "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "repeat_seed": 0,
+  "checkpoints": [52, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
+  "hv_reference": [1.1, 1.1],
+  "instances": "all_main"
+}

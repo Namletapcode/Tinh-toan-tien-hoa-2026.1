@@ -116,7 +116,7 @@ Một lượt hợp lệ phải có `actual_evaluations` đúng bằng `--evalua
 ### 6.2 Chạy cả study (84 instance × 10 seed)
 
 ```powershell
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --config scripts/configs/qinit_validation.json --output-dir results/qinit_main
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/qinit_validation.json --output-dir results/qinit_main
 ```
 
 Cách resume, cấu trúc thư mục output và điều kiện hợp lệ giống hệt baseline, xem
@@ -138,7 +138,7 @@ chạy lại cùng lệnh với `--resume`.
 Hai study phải dùng cùng instance, seed và ngân sách:
 
 ```powershell
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --output-dir results/baseline_main
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/baseline_validation.json --output-dir results/baseline_main
 ./.venv/Scripts/python.exe scripts/compare_initializers.py --baseline baseline=results/baseline_main `
     --study hybrid=results/qinit_main --output results/compare_qinit
 ```
@@ -172,7 +172,7 @@ Mỗi cột ứng với một config trong `scripts/configs/`: `qinit_pilot6_bas
 
 ```powershell
 foreach ($m in "baseline", "qlearning", "hybrid_q_random") {
-    ./.venv/Scripts/python.exe scripts/run_baseline_validation.py --config "scripts/configs/qinit_pilot6_$m.json" --output-dir "results/pilot6_$m"
+    ./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config "scripts/configs/qinit_pilot6_$m.json" --output-dir "results/pilot6_$m"
 }
 ./.venv/Scripts/python.exe scripts/compare_initializers.py --baseline baseline=results/pilot6_baseline `
     --study qlearning=results/pilot6_qlearning --study hybrid=results/pilot6_hybrid_q_random --output results/compare_pilot6

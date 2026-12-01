@@ -1,4 +1,4 @@
-﻿# MOEA/D cho FJSP
+# MOEA/D cho FJSP
 
 Project giải FJSP có hạn chót với minimize hai mục tiêu: makespan và tổng độ
 trễ có trọng số (TWT). Baseline dùng MOEA/D cơ bản, phân rã Tchebycheff, khởi
@@ -57,7 +57,7 @@ Mặc định: Brandimate Loose `Mk01`, seed 1, 13 nghiệm (`H=12`), 10 láng g
 Chạy batch mặc định cả 2 bộ data (84 instance × 10 seed):
 
 ```powershell
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --output-dir results/baseline_main
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/baseline.json --output-dir results/baseline
 ```
 
 ## 3. Kiểm tra
@@ -120,10 +120,10 @@ Ba chế độ `--variant`: `baseline` (mặc định), `micro_random` (đối c
 
 Với micro, bộ khởi tạo tạo `số_nhóm × micro_population_size` cá thể (mặc định 13 × 4 = 52). Weight của nhóm `i` được lặp cho mọi cá thể trong nhóm đó. Hybrid giữ `random_ratio` cá thể ngẫu nhiên trên tổng 52. Tham số `--q-*` chỉ dùng khi `--initializer` khác `baseline`. `--evaluations` phải từ 52 trở lên.
 
-Khi chạy study, `checkpoints[0]` phải bằng tổng số cá thể ban đầu: `13` cho `baseline`, `52` cho micro, kể cả khi có Q-learning. Config mẫu: [hybrid_micro_gwo_qinit.json](scripts/configs/hybrid_micro_gwo_qinit.json), chạy bằng:
+Khi chạy study, `checkpoints[0]` phải bằng tổng số cá thể ban đầu: `13` cho `baseline`, `52` cho micro, kể cả khi có Q-learning. Config mẫu: [micro_gwo_hybrid_q_random.json](scripts/configs/micro_gwo_hybrid_q_random.json), chạy bằng:
 
 ```powershell
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --config scripts/configs/micro_gwo_hybrid_pilot6.json --output-dir results/pilot_micro_gwo_hybrid
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/micro_gwo_hybrid_q_random.json --output-dir results/micro_gwo_hybrid_q_random
 ```
 
 Study micro có checkpoint đầu 52 nên so với baseline (13) bằng `scripts/compare_studies.py`, không dùng `scripts/compare_initializers.py`. Khi sửa mã trong `vendor/`, các thư mục kết quả cũ không còn resume hoặc verify được vì fingerprint code đã đổi.

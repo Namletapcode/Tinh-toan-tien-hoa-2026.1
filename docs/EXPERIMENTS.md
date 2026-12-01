@@ -25,11 +25,11 @@ Quy ước NFE, archive và đánh giá phụ khi mở rộng nằm trong [FJSP.
 
 ## 2. Run, resume và lưu kết quả
 
-Từ thư mục gốc, chọn một thư mục output chưa tồn tại. Config mặc định
-(`baseline_validation.json`, `"instances": "all_main"`) chạy hết cả 2 bộ data:
+Từ thư mục gốc, chọn một thư mục output chưa tồn tại. Config mẫu
+(`baseline.json`, `"instances": "all_main"`) chạy hết cả 2 bộ data:
 
 ```powershell
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --output-dir results/my_experiment
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/baseline.json --output-dir results/my_experiment
 ```
 
 Protocol: 84 × 10 seed + 84 lượt lặp = 924 lượt (924.000 NFE). Nên dùng
@@ -38,7 +38,7 @@ Protocol: 84 × 10 seed + 84 lượt lặp = 924 lượt (924.000 NFE). Nên dù
 Để tiếp tục đợt bị gián đoạn hoặc dựng lại bảng từ các lượt đã lưu:
 
 ```powershell
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --output-dir results/my_experiment --resume
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/baseline.json --output-dir results/my_experiment --resume
 ```
 
 
@@ -55,7 +55,8 @@ Cấu trúc folder từng lượt kết quả trong **folder results/** :
 | `replays/` | JSON lượt lặp seed |
 | `runs.csv` | Chỉ số của từng lượt chính |
 | `summary.csv/json/md` | Tổng hợp theo instance |
-| `convergence.png` | HV trung bình và dải ± độ lệch chuẩn mẫu tại các checkpoint |
+| `convergence/` | Biểu đồ HV trung bình và dải ± độ lệch chuẩn mẫu theo từng bài toán (`<instance_id>.png`) |
+| `validation.json` | Kết quả kiểm tra NFE, lịch trình hợp lệ, khớp dấu vết Pareto và tính đơn điệu HV |
 | `completion.json` | Ghi nhận hoàn tất các lượt và kiểm tra |
 
 Raw đã tồn tại không bị ghi đè, bảng/hình tổng hợp có thể dựng lại.

@@ -84,12 +84,12 @@ File output cần chưa tồn tại. JSON có `variant`, `number_of_subproblems`
 nhánh leader/peer/random và gene/F của từng nhóm. Archive vẫn có lịch đầy đủ.
 
 ```powershell
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --config scripts/configs/micro_gwo_validation.json --output-dir results/micro_gwo
-./.venv/Scripts/python.exe scripts/run_baseline_validation.py --config scripts/configs/micro_random_validation.json --output-dir results/micro_random
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/micro_gwo_qlearning.json --output-dir results/micro_gwo_qlearning
+./.venv/Scripts/python.exe scripts/evaluate_fjsp.py --config scripts/configs/micro_random_qlearning.json --output-dir results/micro_random_qlearning
 ```
 
 Hai protocol mới chạy đủ 84 instance, mỗi instance 10 seed và lặp seed 0,
-ngân sách 1.000 NFE/lượt. Checkpoint: 52, 250, 500, 1.000. Thêm `--resume`
+ngân sách 1.000 NFE/lượt. Thêm `--resume`
 để tiếp tục khi code/input/protocol/môi trường khớp, hoặc `--no-plot` để bỏ hình.
 Không đổi protocol baseline gốc. Mỗi biến thể cần thư mục kết quả riêng.
 

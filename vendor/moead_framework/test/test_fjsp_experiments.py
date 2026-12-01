@@ -22,7 +22,7 @@ from moead_framework.tool.fjsp_experiments import (
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA_MAIN = ROOT / "instance" / "main"
-SPEC = spec_from_file_location("baseline_validation_runner", ROOT / "scripts/run_baseline_validation.py")
+SPEC = spec_from_file_location("evaluate_fjsp_runner", ROOT / "scripts/evaluate_fjsp.py")
 RUNNER = module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNNER)
 
@@ -123,7 +123,7 @@ def test_study_saves_integrity_checked_results_and_resumes_without_rerunning(tmp
     report = RUNNER.run_study(config, output, make_plot=True)
     assert report["primary_runs"] == report["valid_runs"] == 2
     assert report["replay_runs"] == 1 and report["primary_nfe"] == 26
-    assert (output / "convergence.png").read_bytes().startswith(b"\x89PNG")
+    assert (output / "convergence/mk01_loose.png").read_bytes().startswith(b"\x89PNG")
     raw = output / "runs/mk01_loose_seed0.json"
     original, mtime = raw.read_bytes(), raw.stat().st_mtime_ns
     repeated = RUNNER.run_study(config, output, resume=True, make_plot=False)
@@ -155,14 +155,14 @@ def test_interrupted_study_resumes_only_missing_runs(tmp_path, monkeypatch):
     config = tmp_path / "protocol.json"
     config.write_text(json.dumps(tiny_protocol()), encoding="utf-8")
     output = tmp_path / "study"
-    original = RUNNER.run_validation_case
+    original = RUNNER.run_case
 
     def interrupted(instance, settings, seed, *args):
         if seed == 1:
             raise RuntimeError("simulated interruption")
         return original(instance, settings, seed, *args)
 
-    monkeypatch.setattr(RUNNER, "run_validation_case", interrupted)
+    monkeypatch.setattr(RUNNER, "run_case", interrupted)
     with pytest.raises(RuntimeError, match="interruption"):
         RUNNER.run_study(config, output, make_plot=False)
     saved = (output / "runs/mk01_loose_seed0.json").read_bytes()
@@ -173,7 +173,7 @@ def test_interrupted_study_resumes_only_missing_runs(tmp_path, monkeypatch):
         new_seeds.append(seed)
         return original(instance, settings, seed, *args)
 
-    monkeypatch.setattr(RUNNER, "run_validation_case", record)
+    monkeypatch.setattr(RUNNER, "run_case", record)
     report = RUNNER.run_study(config, output, resume=True, make_plot=False)
     assert new_seeds == [1, 0]  # Missing primary run, then the independent replay.
     assert report["valid_runs"] == 2
@@ -181,10 +181,7 @@ def test_interrupted_study_resumes_only_missing_runs(tmp_path, monkeypatch):
 
 
 def test_fixed_bounds_cover_the_protocol_instances_before_optimization():
-    protocol = RUNNER.resolve_protocol_instances(
-        json.loads((ROOT / "scripts/configs/baseline_validation.json").read_text(encoding="utf-8")),
-        root=ROOT,
-    )
+    protocol, _ = RUNNER.load_config(ROOT / "scripts/configs/baseline_validation.json", root=ROOT)
     rng = random.Random(17)
     assert len(protocol["instances"]) == 84
     for entry in protocol["instances"]:
@@ -203,19 +200,18 @@ def test_discover_main_instances_covers_both_families():
     assert sum(1 for entry in entries if entry["family"] == "DauzerePeresPaulli1994") == 54
     assert entries[0]["id"] == "mk01_loose"
     assert (ROOT / entries[0]["path"]).is_file()
-    RUNNER.validate_protocol(RUNNER.resolve_protocol_instances(
-        json.loads((ROOT / "scripts/configs/baseline_validation.json").read_text(encoding="utf-8")),
-        root=ROOT,
-    ))
+    RUNNER.load_config(ROOT / "scripts/configs/baseline_validation.json", root=ROOT)
 
 
 @pytest.mark.parametrize("key,value", [("seeds", [0, 0]), ("seeds", [True]), ("repeat_seed", 99),
                                        ("checkpoints", [3, 13, 10]), ("hv_reference", [1, 1])])
-def test_protocol_validation_rejects_inconsistent_settings(key, value):
+def test_protocol_validation_rejects_inconsistent_settings(tmp_path, key, value):
     protocol = deepcopy(tiny_protocol())
     protocol[key] = value
+    cfg = tmp_path / "invalid.json"
+    cfg.write_text(json.dumps(protocol), encoding="utf-8")
     with pytest.raises(ValueError):
-        RUNNER.validate_protocol(protocol)
+        RUNNER.load_config(cfg, root=ROOT)
 
 
 # --- IGD+ và Set Coverage ---

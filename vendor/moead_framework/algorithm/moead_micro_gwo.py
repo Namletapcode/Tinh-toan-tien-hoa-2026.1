@@ -130,16 +130,25 @@ class MoeadMicroGWO(Moead):
         considers every evaluated child for the external archive afterwards.
         """
         for group_index in self.b[sub_problem]:
-            group = self.micro_populations[group_index]
-            if any(np.array_equal(solution.decision_vector, resident.decision_vector)
-                   for resident in group):
-                continue
-            worst_index = max(
-                range(len(group)), key=lambda index: self.scalar_score(group[index], group_index),
-            )
-            old_score = self.scalar_score(group[worst_index], group_index)
-            new_score = self.scalar_score(solution, group_index)
-            if aggregation_function.is_better(old_score, new_score):
-                group[worst_index] = deepcopy(solution)
+            self._try_replace_in_group(solution, group_index, aggregation_function)
         # z may change rankings even in groups that did not accept this child.
         self.refresh_representatives()
+
+    def _try_replace_in_group(self, solution, group_index, aggregation_function):
+        """Replace group's worst resident by a copy of `solution` if strictly better.
+
+        Duplicate genes and equal scores are rejected. Does not refresh representatives.
+        """
+        group = self.micro_populations[group_index]
+        if any(np.array_equal(solution.decision_vector, resident.decision_vector)
+               for resident in group):
+            return False
+        worst_index = max(
+            range(len(group)), key=lambda index: self.scalar_score(group[index], group_index),
+        )
+        old_score = self.scalar_score(group[worst_index], group_index)
+        new_score = self.scalar_score(solution, group_index)
+        if aggregation_function.is_better(old_score, new_score):
+            group[worst_index] = deepcopy(solution)
+            return True
+        return False

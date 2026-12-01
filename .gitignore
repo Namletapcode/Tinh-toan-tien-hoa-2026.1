@@ -27,3 +27,7 @@ dist/
 .vscode
 # Generated experiment artifacts (docs/archive/setup remains tracked).
 paper/
+
+# Ignore heavy experiment results, keep only comparison_all summary.
+/results/*
+!/results/comparison_all/
