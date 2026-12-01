@@ -28,6 +28,6 @@ dist/
 # Generated experiment artifacts (docs/archive/setup remains tracked).
 paper/
 
-# Ignore heavy experiment results, keep only comparison_all summary.
-/results/*
-!/results/comparison_all/
+# Keep all 13 result studies on result branch; ignore temporary staging/backup folders.
+/results/_old_dqce/
+/results/_staging_dqce/
