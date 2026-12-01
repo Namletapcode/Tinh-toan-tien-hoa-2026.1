@@ -1,0 +1,350 @@
+{
+  "identity": {
+    "protocol_sha256": "3701be24b6914a0f49d690aed79c3dbfd13ec005abd689a1efd40681334880cc",
+    "code_sha256": "45de88946420fd2db8f4a3478121e45079e90d56be466b88f341366086d20213",
+    "inputs": {
+      "mk01_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk01/Mk01.fjs",
+        "sha256": "6f9654e46e2cbabc41ce387eb3b501cc5021f8a2e6ec7cac407abbe14e2c547b"
+      },
+      "mk02_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk02/Mk02.fjs",
+        "sha256": "6a8946bcb2c27a5518058324a05c751d26ce95953f48724aa979c7981c29ff39"
+      },
+      "mk03_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk03/Mk03.fjs",
+        "sha256": "4386e1ee9bb83ecefd66eb63a99619cb789b0f61ee83ea65593bb2dfacb132c1"
+      },
+      "mk04_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk04/Mk04.fjs",
+        "sha256": "78b73d06fa135dac64e70a540717247cf1b9d8d3e4c5bb3ff1ac10e7317641ca"
+      },
+      "mk05_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk05/Mk05.fjs",
+        "sha256": "43e595f7a6dcab9fa9e886c47293612e2546c1d3e7d36cb2291464187d4ad0f2"
+      },
+      "mk06_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk06/Mk06.fjs",
+        "sha256": "e47314c1adb781393a0700f8b52276b9e1f030cd289039a03ef709d12abe0215"
+      },
+      "mk07_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk07/Mk07.fjs",
+        "sha256": "c3dc9e3a480a01116ac14db93452dacdbc74a6fd24ae810500cf68ae746f91ab"
+      },
+      "mk08_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk08/Mk08.fjs",
+        "sha256": "11dc18194f8ba7cb3c00098456fcb346d4286f53d21438b79fdf2f3fdf4e63b5"
+      },
+      "mk09_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk09/Mk09.fjs",
+        "sha256": "75942e825883d5019d18dd0baf20595401f4342541ca731b1672f9c0f4235e16"
+      },
+      "mk10_loose": {
+        "path": "instance/main/Brandimate1993/Loose/Mk10/Mk10.fjs",
+        "sha256": "f3a6b39d951b465cc8d91e0913b67ff49335b50b6062834ec2d6b255137fd7e1"
+      },
+      "mk01_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk01/Mk01.fjs",
+        "sha256": "836e7a916cf143bd1fdd488373424e2080e8a00ad421c49ae9ec30cacbd89b69"
+      },
+      "mk02_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk02/Mk02.fjs",
+        "sha256": "4f554a02a866718314047b2c4c5a5bc548e43351506d1583a3169078b4f516f9"
+      },
+      "mk03_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk03/Mk03.fjs",
+        "sha256": "2bb7a3efb4f6e122f009376318f84889b5384772e5c25c40faa9589609703dff"
+      },
+      "mk04_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk04/Mk04.fjs",
+        "sha256": "3598ddcf334718695731fcba53435696ebd8d2ff3eff1e10c22ca28a846094ae"
+      },
+      "mk05_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk05/Mk05.fjs",
+        "sha256": "5c4b8c23ac04f6de642562af49550a06e53655a668d6a6983bb777241dba1d45"
+      },
+      "mk06_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk06/Mk06.fjs",
+        "sha256": "6d97937fbb2f0c6f734b6ebd087e538dd299ccb1dcc4b3724320dca87159f158"
+      },
+      "mk07_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk07/Mk07.fjs",
+        "sha256": "61546d8a61544ff5d144fadbe03b544ce09f528fe52454b09e051822d1ca16e5"
+      },
+      "mk08_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk08/Mk08.fjs",
+        "sha256": "4da8ef5b3523b86c8eb7927126bd161b564d3f1cd3af3906e1a590daa0cacdad"
+      },
+      "mk09_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk09/Mk09.fjs",
+        "sha256": "aec3d21931e961f2fc6559f250686cb1c8397618bce5851f5ed7656598444785"
+      },
+      "mk10_moderate": {
+        "path": "instance/main/Brandimate1993/Moderate/Mk10/Mk10.fjs",
+        "sha256": "f0addf5d158c99096e12c19ce002ab5b76a987525af34191de5bab2956313310"
+      },
+      "mk01_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk01/Mk01.fjs",
+        "sha256": "6fddf5c97cc4366c174d0cd58a01fa32498f3737aa844f2455f05c160ea0723d"
+      },
+      "mk02_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk02/Mk02.fjs",
+        "sha256": "4301f96f78f67d0e6213c792adf5f3ac4e724c63ecd392b2e41e12a27cf8936e"
+      },
+      "mk03_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk03/Mk03.fjs",
+        "sha256": "aee12ed2b259c125284fa40c24a226cfaaeb2d9172da6414e18e6d7820a3fbdd"
+      },
+      "mk04_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk04/Mk04.fjs",
+        "sha256": "ac5b866dde39bc4e11b33e438582ffb597b861f276a43a2f1ca716d75206dfc6"
+      },
+      "mk05_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk05/Mk05.fjs",
+        "sha256": "f17b6a6e59951324c4b61a89b3ad0d30739db28508e97b98f70b15887504287e"
+      },
+      "mk06_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk06/Mk06.fjs",
+        "sha256": "a0fe308ac3903e9c5be4588531ffee3bffafdafba9401034f2479059ba40e537"
+      },
+      "mk07_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk07/Mk07.fjs",
+        "sha256": "c3a4a654c960855ec8518924de206d875655c78dbe249a5341c27758d8944a4f"
+      },
+      "mk08_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk08/Mk08.fjs",
+        "sha256": "1638dc3919aafc97c5acaf92993bd94c5de50f5e8cde8d1e2999236dc9148979"
+      },
+      "mk09_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk09/Mk09.fjs",
+        "sha256": "d05b74e3c5cb4b39ff60b234cd080e41ace502c1756914e81b9b855b8810be7f"
+      },
+      "mk10_tight": {
+        "path": "instance/main/Brandimate1993/Tight/Mk10/Mk10.fjs",
+        "sha256": "b7d1522be2274a527be84a60cb342c1d1764f2d0d14f0fe28dd10f1c650fb0fa"
+      },
+      "01a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/01a/01a.fjs",
+        "sha256": "84e392ff7e2e1ce8539f22b0dc4c451e7275de2080f61c6676e7873397aa8fe4"
+      },
+      "02a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/02a/02a.fjs",
+        "sha256": "e7879a3e4a61f603c661e1dd98a80b526103c44ecc7d0b4601fd79aa8c53c810"
+      },
+      "03a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/03a/03a.fjs",
+        "sha256": "d20d9ea9016ff8f3198f2d533ddaa188ca8455345caf9d65d8b73f9d7f0fe5e3"
+      },
+      "04a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/04a/04a.fjs",
+        "sha256": "557abc447c6e705bf61c3e6697f1240c9170776b13d8cd2944db3f361edff0df"
+      },
+      "05a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/05a/05a.fjs",
+        "sha256": "a5e06e3defc8fff041817ca67d243500d76ba4fef6b739e2355e92183029af46"
+      },
+      "06a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/06a/06a.fjs",
+        "sha256": "26b66e160cf6cfb3df29f8e779aab9e82e40a7e1079e5828d816bf0e57b0c1dc"
+      },
+      "07a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/07a/07a.fjs",
+        "sha256": "59e908293c53f6931a7a83a6e6dafe8bf97f7a086b2f3a6e8c39c7354e9f1ecf"
+      },
+      "08a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/08a/08a.fjs",
+        "sha256": "0b743f7aef1ea74a0dc7664635a280b6cc447f85bd40e11cc5adcc2d001c8860"
+      },
+      "09a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/09a/09a.fjs",
+        "sha256": "b99d146dbe4f1e7ec97adc4b6833ff84654912a8c77d11801d0a69cb6fbb6d9b"
+      },
+      "10a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/10a/10a.fjs",
+        "sha256": "b999e10f97d089d1ac0771a8d92de9357399825fae8af96c9c9e4bfbb2903fb1"
+      },
+      "11a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/11a/11a.fjs",
+        "sha256": "81ec89da8c8069c19dae6e7cd6c2b35f6f973273416adbe5847a6f5ea9427319"
+      },
+      "12a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/12a/12a.fjs",
+        "sha256": "54807823b4b55e6654d73dfea2d98ad128b4f2ef1464de9fdef761ee93e99277"
+      },
+      "13a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/13a/13a.fjs",
+        "sha256": "d20c88b55857d809f5453e24aa7b2782ca2210b6edb160e65705cbe8bdc00165"
+      },
+      "14a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/14a/14a.fjs",
+        "sha256": "5b1167f234f99e7c0aa755154854c5dc89f97c768c91c79b5009e8487f35e445"
+      },
+      "15a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/15a/15a.fjs",
+        "sha256": "1b39d3209a33ede94f5a750ace662be7bc3daaa033f346cee611a9bff462ccc5"
+      },
+      "16a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/16a/16a.fjs",
+        "sha256": "0f8788529780af70ff74e176b25f0ae8866f5aab7d1f441cfff740bbb7aea41b"
+      },
+      "17a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/17a/17a.fjs",
+        "sha256": "f0daf48d18317c99b73e7519b9d2eed9456ae13b89187bce255e1329da39ea0c"
+      },
+      "18a_loose": {
+        "path": "instance/main/DauzerePeresPaulli1994/Loose/18a/18a.fjs",
+        "sha256": "0a72e4644e91212c13729a926b10987dac5031925d255214a91548367bc97f40"
+      },
+      "01a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/01a/01a.fjs",
+        "sha256": "93c85c3883faa495d6e0d7b296b2e01804badc9cea27049ea61301eddf23fb54"
+      },
+      "02a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/02a/02a.fjs",
+        "sha256": "95c805ae1f55f3b30ebc9a5dccac01ef76b6c03445c90c8f17fbe222d2fce703"
+      },
+      "03a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/03a/03a.fjs",
+        "sha256": "eb53b2347069048ae9009f594dbd487c373075bf2d408c35aca2d9aff9d398ea"
+      },
+      "04a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/04a/04a.fjs",
+        "sha256": "327b2d0def4d81929c9ca9b6a106edfeb8c5a1f0bc28e3186f20ba7015f02c31"
+      },
+      "05a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/05a/05a.fjs",
+        "sha256": "427a860a0d5196c5cae305d2f9f45f5a0e7794828e7e37cc0ec0c3f3b1e25a6f"
+      },
+      "06a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/06a/06a.fjs",
+        "sha256": "9ed3357886f00dcebf51e80ce4d753968682c5bede3a37699eea37357a78f30d"
+      },
+      "07a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/07a/07a.fjs",
+        "sha256": "fa7767039ede532d5c1a2f7bc627ab471067c5220c91485965a8756b81c4d84a"
+      },
+      "08a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/08a/08a.fjs",
+        "sha256": "c5d20a64ff8cb621d13971852d4f76f9fa2924482f29211627223a61e5d7a49d"
+      },
+      "09a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/09a/09a.fjs",
+        "sha256": "c86447303ff5424a4283fabb207776d3c83c1f82e6b8b2cd9dd02e992f0f25a7"
+      },
+      "10a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/10a/10a.fjs",
+        "sha256": "b68a0607c5b0f9ac51222f06af1bc9c7a4d5f140b842649e3a9b87d050497c48"
+      },
+      "11a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/11a/11a.fjs",
+        "sha256": "3f0eaf4f3918cb43875cac3afc3dfdfb49d1a41a04d7cf0eae77a0346178d4d6"
+      },
+      "12a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/12a/12a.fjs",
+        "sha256": "0375acb1408c060be8278fe5292c4aeb96c36ff80a4fa9e538ae55b5c3dcde18"
+      },
+      "13a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/13a/13a.fjs",
+        "sha256": "25200db315b731fba4c92e18ae819dfb0389dde57081f03bd185dd0b1f0c8869"
+      },
+      "14a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/14a/14a.fjs",
+        "sha256": "ff8e6dc3907a82d823f8bf08e43c858629419dd5ba5b74db07bdcd6a8a4d0368"
+      },
+      "15a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/15a/15a.fjs",
+        "sha256": "6921842e4a6ded5e487b03d0b88b2eee5f3261786fdfb1ca00ee284eb0a77b76"
+      },
+      "16a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/16a/16a.fjs",
+        "sha256": "e55e9f032283d4ebdcaca0e3d922af982d5d293c1764b12c80c759330c90b522"
+      },
+      "17a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/17a/17a.fjs",
+        "sha256": "983e4fea264d437fdb0d8fc6802cc2764b59b8ffc1a60476c1c57507a8e2b028"
+      },
+      "18a_moderate": {
+        "path": "instance/main/DauzerePeresPaulli1994/Moderate/18a/18a.fjs",
+        "sha256": "99305af8a2b9e64f00649729e6fae3fec729b878e57400f2744566b80259e131"
+      },
+      "01a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/01a/01a.fjs",
+        "sha256": "aac2df2cca197b0e445e4d38ddcf9696536158ce06610018c02574d6613367ac"
+      },
+      "02a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/02a/02a.fjs",
+        "sha256": "a5831eba4c60528ca9d757202c1decdd9b71ead09a8d6ea60da02d0e972ed7cc"
+      },
+      "03a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/03a/03a.fjs",
+        "sha256": "59eac854032a4d5be7ff555e3fe59f00be9335dbe86d947b0aba2c29e35f3884"
+      },
+      "04a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/04a/04a.fjs",
+        "sha256": "1de8f7d15bd64fafe6727ca24cb6e1ea427b420007038f1513d91a7cc39d2a22"
+      },
+      "05a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/05a/05a.fjs",
+        "sha256": "9837f6f58c6028d42ecfcaa35b2de04c07fee5f9b2878abfed6c3b0efdf629fc"
+      },
+      "06a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/06a/06a.fjs",
+        "sha256": "d34f0096d6b8fd45d724e683e883a904935b13020744d924a21caaa5f6707cf5"
+      },
+      "07a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/07a/07a.fjs",
+        "sha256": "30447c22d7b143bbc74eff408cb6181e9d9159f21c03bc97682b081c4d358df6"
+      },
+      "08a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/08a/08a.fjs",
+        "sha256": "dc9307a5790ba20929e76fe53945073d5b336a9f57cfce25a3ee22fc8077e6ad"
+      },
+      "09a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/09a/09a.fjs",
+        "sha256": "770500d928f9f1146ca8bead99902f4100ccea224a73673a4a31ed935571f406"
+      },
+      "10a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/10a/10a.fjs",
+        "sha256": "e7c2b44c2a73377faaa80f052266dea98e9657fb79902be4d975a1d11f18b8de"
+      },
+      "11a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/11a/11a.fjs",
+        "sha256": "028c9fae14ce11279b60df68f8545f2f95ddf9bc9dcbae3946403c61ed26453e"
+      },
+      "12a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/12a/12a.fjs",
+        "sha256": "a948ac3ab6a3de9bc9c7bcd59244ef74509ac3b4e0bc93caeab28c61d4d8d38b"
+      },
+      "13a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/13a/13a.fjs",
+        "sha256": "41629370d7125b3ee35492398c3887337c687df2ad2737b3c81628827eee83a9"
+      },
+      "14a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/14a/14a.fjs",
+        "sha256": "02b951574b200ecbec76ac557ac7dae41801a7839960a3fac5d2a2e44c71d35b"
+      },
+      "15a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/15a/15a.fjs",
+        "sha256": "f52d3cda0e941b813f19a9e94ea5669d27ab2fd460c3b46156185d769b2d7c28"
+      },
+      "16a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/16a/16a.fjs",
+        "sha256": "19b4f1ef8343cec726ae43677c95b7fada04ccddd39aeb2913d3f0530edc21d5"
+      },
+      "17a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/17a/17a.fjs",
+        "sha256": "f9159ef9fa8a5b4bc140cce167be00113d8ddbe19f2302620fee286bbc002454"
+      },
+      "18a_tight": {
+        "path": "instance/main/DauzerePeresPaulli1994/Tight/18a/18a.fjs",
+        "sha256": "56636b1c6e3a0c513e05fedc279ee0135445263298c8039c48850ce55009cc6b"
+      }
+    },
+    "python": "3.13.9",
+    "numpy": "2.5.1"
+  },
+  "primary_runs": 840,
+  "replay_runs": 84,
+  "valid_runs": 840,
+  "all_valid": true
+}
