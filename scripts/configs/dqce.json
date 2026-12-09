@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "study": "dqce",
+  "algorithm": {
+    "partitions": 12,
+    "neighbors": 10,
+    "evaluations": 1000,
+    "crossover": 0.8,
+    "mutation": 0.05,
+    "variant": "baseline",
+    "initializer": "baseline",
+    "dqce": true,
+    "dqn": {
+      "learning_rate": 0.001,
+      "gamma": 0.9,
+      "epsilon": 0.9,
+      "batch_size": 16,
+      "experience_pool_size": 512,
+      "epochs": 1,
+      "target_update_freq": 10
+    },
+    "use_compaction": true
+  },
+  "seeds": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+  "repeat_seed": 0,
+  "checkpoints": [13, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000],
+  "hv_reference": [1.1, 1.1],
+  "instances": "all_main"
+}

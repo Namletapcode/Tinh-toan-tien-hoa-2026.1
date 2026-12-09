@@ -2,6 +2,8 @@
 
 import argparse
 import csv
+from collections import defaultdict
+import json
 from pathlib import Path
 from statistics import mean
 import sys
@@ -15,18 +17,55 @@ from moead_framework.tool.fjsp_experiments import (  # noqa: E402
     set_coverage,
 )
 from comparison_metrics import pooled_pareto_front, reference_pareto_front, sample_std  # noqa: E402
-from study_io import load_study  # noqa: E402
+from study_io import RUN_NAME, read_case  # noqa: E402
 
 
-def discover_studies(results_dir):
+def _load_compact_study(study_dir):
+    """Verify checksums while keeping only seed, objective_vectors, and final_hv in RAM."""
+    study_dir = Path(study_dir).resolve()
+    manifest_path = study_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise ValueError(f"Missing manifest.json in {study_dir}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    bounds = manifest["bounds"]
+    runs_dir = study_dir / "runs"
+    if not runs_dir.is_dir():
+        raise ValueError(f"Missing runs/ directory in {study_dir}")
+
+    cases_by_instance = defaultdict(list)
+    for path in sorted(runs_dir.glob("*.json")):
+        match = RUN_NAME.fullmatch(path.name)
+        if match is None:
+            raise ValueError(f"Unexpected run filename: {path.name}")
+        identifier, seed = match.group(1), int(match.group(2))
+        case = read_case(path, identifier, seed)
+        cases_by_instance[identifier].append({
+            "seed": case["seed"],
+            "objective_vectors": case["objective_vectors"],
+            "final_hv": case["final_hv"] if "final_hv" in case else case["run"]["hv"],
+        })
+    for cases in cases_by_instance.values():
+        cases.sort(key=lambda c: c["seed"])
+    return dict(cases_by_instance), bounds, manifest
+
+
+def discover_studies(results_dir, study_names=None):
     """Find valid study directories (having manifest.json and runs/) excluding helper folders."""
     results_dir = Path(results_dir).resolve()
+    target_names = set(study_names) if study_names else None
     studies = {}
     for path in sorted(results_dir.iterdir()):
         if not path.is_dir() or path.name.startswith("_"):
             continue
+        if target_names is not None and path.name not in target_names:
+            continue
         if (path / "manifest.json").is_file() and (path / "runs").is_dir():
-            studies[path.name] = load_study(path)
+            studies[path.name] = _load_compact_study(path)
+    if target_names is not None:
+        missing = [s for s in study_names if s not in studies]
+        if missing:
+            raise ValueError(f"Unknown studies: {missing}")
+        return {s: studies[s] for s in study_names}
     if len(studies) < 2:
         raise ValueError(f"Need at least 2 valid study directories in {results_dir}")
     return studies
@@ -52,16 +91,9 @@ def _rank_values(values_by_study, higher_is_better=False):
     return ranks
 
 
-def compare_all(results_dir, output_dir, study_names=None):
+def compare_all(results_dir, output_dir, study_names=None, make_plot=True):
     """Compute global-front IGD+, final HV, and pairwise C(A,B) matrix across all studies."""
-    all_loaded = discover_studies(results_dir)
-    if study_names:
-        missing = [s for s in study_names if s not in all_loaded]
-        if missing:
-            raise ValueError(f"Unknown studies: {missing}")
-        studies = {s: all_loaded[s] for s in study_names}
-    else:
-        studies = all_loaded
+    studies = discover_studies(results_dir, study_names=study_names)
 
     names = list(studies)
     first_cases, ref_bounds, _ = studies[names[0]]
@@ -233,7 +265,8 @@ def compare_all(results_dir, output_dir, study_names=None):
         md.append("| " + " | ".join(cells) + " |")
 
     (output_dir / "report.md").write_text("\n".join(md) + "\n", encoding="utf-8")
-    plot_comparison_charts(output_dir)
+    if make_plot:
+        plot_comparison_charts(output_dir)
     print(f"Wrote multi-study comparison ({len(names)} studies x {num_inst} instances) to {output_dir}", flush=True)
     return overall_rows
 
@@ -247,6 +280,22 @@ def _study_group_color(name):
     if name.startswith("dqce_") and ("qlearning" in name or "hybrid" in name):
         return "#e08214"
     return "#b2182b"
+
+
+def _add_abbreviation_footer(fig):
+    """Add an abbreviation legend box at the bottom of a comparison figure."""
+    note = (
+        "Chú thích:  baseline = MOEA/D-FJSP gốc  |  "
+        "dqce = Deep Q-learning Co-evolution (tìm kiếm cục bộ DQN + quần thể ký sinh)  |  "
+        "micro_gwo = Quần thể vi mô (4 cá thể/nhóm) + Grey Wolf\n"
+        "micro_random = Quần thể vi mô + chọn cha mẹ ngẫu nhiên  |  "
+        "qlearning = Khởi tạo Q-learning  |  "
+        "hybrid_q_random = Khởi tạo kết hợp (80% Q-learning + 20% ngẫu nhiên)"
+    )
+    fig.text(
+        0.5, 0.015, note, ha="center", va="bottom", fontsize=8.3, color="#222222",
+        bbox={"boxstyle": "round,pad=0.4", "facecolor": "#f7f8fa", "edgecolor": "#cccccc"},
+    )
 
 
 def plot_comparison_charts(output_dir):
@@ -263,56 +312,66 @@ def plot_comparison_charts(output_dir):
     inst_rows = list(csv.DictReader((output_dir / "igd_plus_by_instance.csv").open(encoding="utf-8")))
 
     studies_ranked = [r["study"] for r in overall]
-    y_pos = np.arange(len(studies_ranked))
-    colors = [_study_group_color(s) for s in studies_ranked]
-    legend_handles = [
-        Patch(facecolor="#1b7837", label="DQCE + Micro + Q-init/Hybrid"),
-        Patch(facecolor="#2166ac", label="Micro + Q-init/Hybrid (no DQCE)"),
-        Patch(facecolor="#e08214", label="DQCE + Q-init/Hybrid (no Micro)"),
-        Patch(facecolor="#b2182b", label="DQCE + Micro (no Q-init)"),
-    ]
+    n = len(studies_ranked)
+    y_pos = np.arange(n)
+    has_combos = any(s.startswith("dqce_micro_") for s in studies_ranked)
+    if has_combos:
+        colors = [_study_group_color(s) for s in studies_ranked]
+        legend_handles = [
+            Patch(facecolor="#1b7837", label="DQCE + Micro + Q-init/Hybrid"),
+            Patch(facecolor="#2166ac", label="Micro + Q-init/Hybrid (no DQCE)"),
+            Patch(facecolor="#e08214", label="DQCE + Q-init/Hybrid (no Micro)"),
+            Patch(facecolor="#b2182b", label="DQCE + Micro (no Q-init) / Baseline"),
+        ]
+    else:
+        single_colors = {
+            "qlearning": "#1b7837",
+            "hybrid_q_random": "#1b7837",
+            "dqce": "#e08214",
+            "micro_gwo": "#2166ac",
+            "micro_random": "#2166ac",
+            "baseline": "#b2182b",
+        }
+        colors = [single_colors.get(s, "#666666") for s in studies_ranked]
+        legend_handles = [
+            Patch(facecolor="#1b7837", label="Khởi tạo Q-learning / Hybrid"),
+            Patch(facecolor="#e08214", label="Tìm kiếm cục bộ DQCE"),
+            Patch(facecolor="#2166ac", label="Quần thể vi mô (Micro)"),
+            Patch(facecolor="#b2182b", label="Baseline (MOEA/D gốc)"),
+        ]
 
-    # 1. Ranking overview: IGD+ mean & Final HV mean
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(15, 6.2), sharey=True)
-    igd_vals = [float(r["igd_plus_mean"]) for r in overall]
+    # 1. Ranking overview: Final HV mean only
+    fig, ax = plt.subplots(figsize=(11.5, 7.0))
     hv_vals = [float(r["final_hv_mean"]) for r in overall]
 
-    ax1.barh(y_pos, igd_vals, color=colors, alpha=0.9)
-    ax1.set_yticks(y_pos)
-    ax1.set_yticklabels([f"#{r['rank_by_igd']}  {r['study']}" for r in overall], fontsize=9.5)
-    ax1.invert_yaxis()
-    ax1.set_xlabel("IGD+ mean (nhỏ hơn là tốt hơn)")
-    ax1.set_title("IGD+ trung bình qua 84 bài toán")
-    ax1.set_xlim(0, max(igd_vals) * 1.18)
-    ax1.grid(axis="x", alpha=0.25)
-    for idx, val in enumerate(igd_vals):
-        ax1.text(val + max(igd_vals) * 0.015, idx, f"{val:.6f}", va="center", fontsize=8.5)
-
-    ax2.barh(y_pos, hv_vals, color=colors, alpha=0.9)
-    ax2.set_xlabel("Final HV mean (lớn hơn là tốt hơn)")
-    ax2.set_title("Normalized HV trung bình qua 84 bài toán")
-    ax2.set_xlim(min(hv_vals) - 0.01, max(hv_vals) + 0.012)
-    ax2.grid(axis="x", alpha=0.25)
+    ax.barh(y_pos, hv_vals, color=colors, alpha=0.9)
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels([f"#{r['rank_by_igd']}  {r['study']}" for r in overall], fontsize=9.5)
+    ax.invert_yaxis()
+    ax.set_xlabel("Final HV mean (lớn hơn là tốt hơn)")
+    ax.set_title("Normalized HV trung bình qua 84 bài toán")
+    ax.set_xlim(min(hv_vals) - 0.01, max(hv_vals) + 0.012)
+    ax.grid(axis="x", alpha=0.25)
     for idx, val in enumerate(hv_vals):
-        ax2.text(val + 0.0008, idx, f"{val:.6f}", va="center", fontsize=8.5)
+        ax.text(val + 0.0008, idx, f"{val:.6f}", va="center", fontsize=8.5)
 
-    fig.legend(handles=legend_handles, loc="upper center", bbox_to_anchor=(0.5, 0.935),
-               ncol=4, frameon=False, fontsize=9)
-    fig.suptitle("Xếp hạng tổng thể 12 kết hợp trên 84 bài toán FJSP", y=0.985, fontsize=12, fontweight="bold")
-    fig.tight_layout(rect=(0, 0, 1, 0.88))
+    fig.legend(handles=legend_handles, loc="upper center", bbox_to_anchor=(0.5, 0.94),
+               ncol=4, frameon=False, fontsize=8.5)
+    fig.suptitle(f"Xếp hạng tổng thể {n} kết hợp trên 84 bài toán FJSP", y=0.985, fontsize=12, fontweight="bold")
+    _add_abbreviation_footer(fig)
+    fig.tight_layout(rect=(0, 0.08, 1, 0.89))
     fig.savefig(output_dir / "ranking_overview.png", dpi=160)
     plt.close(fig)
 
     # 2. Coverage C(A, B) heatmap (strongest on top, anti-diagonal /)
     cov_map = {r["study"]: r for r in cov_rows}
-    n = len(studies_ranked)
     studies_x = list(reversed(studies_ranked))
     mat = np.zeros((n, n), dtype=float)
     for i, a in enumerate(studies_ranked):
         for j, b in enumerate(studies_x):
             mat[i, j] = np.nan if a == b else float(cov_map[a][b])
 
-    fig, ax = plt.subplots(figsize=(11.5, 9.5))
+    fig, ax = plt.subplots(figsize=(12.2, 10.6))
     cmap = plt.cm.YlGnBu.copy()
     cmap.set_bad(color="#eeeeee")
     im = ax.imshow(mat, cmap=cmap, vmin=0.0, vmax=1.0)
@@ -332,13 +391,14 @@ def plot_comparison_charts(output_dir):
                 txt_color = "white" if val >= 0.55 else "#111111"
                 ax.text(j, i, f"{val:.2f}", ha="center", va="center", color=txt_color, fontsize=8)
     fig.colorbar(im, ax=ax, fraction=0.042, pad=0.03, label="C(A, B)")
-    fig.tight_layout()
+    _add_abbreviation_footer(fig)
+    fig.tight_layout(rect=(0, 0.065, 1, 1))
     fig.savefig(output_dir / "coverage_heatmap.png", dpi=160)
     plt.close(fig)
 
     # 3. IGD+ boxplot across 84 instances
     data_per_study = [[float(row[f"{s}_mean"]) for row in inst_rows] for s in studies_ranked]
-    fig, ax = plt.subplots(figsize=(11.5, 6.2))
+    fig, ax = plt.subplots(figsize=(12.2, 7.4))
     bp = ax.boxplot(data_per_study, orientation="horizontal", patch_artist=True, showfliers=True,
                     flierprops={"marker": ".", "markersize": 4, "alpha": 0.45})
     for patch, color in zip(bp["boxes"], colors):
@@ -352,9 +412,12 @@ def plot_comparison_charts(output_dir):
     ax.invert_yaxis()
     ax.set_xscale("log")
     ax.set_xlabel("IGD+ theo từng bài toán (thang log, nhỏ hơn là tốt hơn)")
-    ax.set_title("Phân bố IGD+ của 12 kết hợp trên 84 bài toán", fontweight="bold")
     ax.grid(axis="x", which="both", alpha=0.25)
-    fig.tight_layout()
+    fig.legend(handles=legend_handles, loc="upper center", bbox_to_anchor=(0.5, 0.94),
+               ncol=4, frameon=False, fontsize=8.5)
+    fig.suptitle(f"Phân bố IGD+ của {n} kết hợp trên 84 bài toán", y=0.985, fontsize=12, fontweight="bold")
+    _add_abbreviation_footer(fig)
+    fig.tight_layout(rect=(0, 0.08, 1, 0.90))
     fig.savefig(output_dir / "igd_boxplot.png", dpi=160)
     plt.close(fig)
 
@@ -365,12 +428,13 @@ def main():
     parser.add_argument("--studies", nargs="+", default=None, help="Optional subset of study folder names")
     parser.add_argument("--output", type=Path, default=ROOT / "results/comparison_all")
     parser.add_argument("--plot-only", action="store_true", help="Only render PNG charts from existing CSVs")
+    parser.add_argument("--no-plot", action="store_true", help="Skip rendering PNG charts")
     args = parser.parse_args()
     if args.plot_only:
         plot_comparison_charts(args.output)
         print(f"Rendered comparison charts in {Path(args.output).resolve()}", flush=True)
     else:
-        compare_all(args.results_dir, args.output, study_names=args.studies)
+        compare_all(args.results_dir, args.output, study_names=args.studies, make_plot=not args.no_plot)
 
 
 if __name__ == "__main__":
