@@ -14,7 +14,7 @@ class DQNConfig:
     gamma: float = 0.9
     epsilon: float = 0.9
     batch_size: int = 16
-    experience_pool_size: int = 512
+    experience_pool_size: int = 64
     epochs: int = 1
     target_update_freq: int = 10
 
@@ -43,7 +43,7 @@ class DQNConfig:
 
 
 class ExperiencePool:
-    def __init__(self, state_dim, capacity=512):
+    def __init__(self, state_dim, capacity):
         if isinstance(state_dim, bool) or not isinstance(state_dim, Integral) or state_dim < 1:
             raise ValueError("state_dim must be a positive integer")
         if isinstance(capacity, bool) or not isinstance(capacity, Integral) or capacity < 1:

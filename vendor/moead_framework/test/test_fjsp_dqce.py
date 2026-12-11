@@ -85,14 +85,14 @@ def test_dqn_agent_learns_and_updates_target_when_pool_is_ready():
         epochs=2,
         target_update_freq=2,
     )
-    agent = DQNAgent(state_dim=8, action_dim=6, config=config)
+    agent = DQNAgent(state_dim=8, action_dim=7, config=config)
     initial_tar = [param.detach().clone() for param in agent.q_tar.parameters()]
 
     for step in range(4):
         state = np.full(8, float(step), dtype=np.float32)
         next_state = np.full(8, float(step + 1), dtype=np.float32)
         action = agent.select_action(state)
-        assert 0 <= action < 6
+        assert 0 <= action < 7
         agent.store_and_learn(state, action, reward=5.0, next_state=next_state)
 
     assert len(agent.memory) == 4
@@ -129,6 +129,7 @@ def test_neighborhood_operators_preserve_feasibility_and_do_not_mutate_parent():
     problem = FJSPProblem(inst)
     ops = FJSPNeighborhoodOperators(problem)
     assert ops.total_ops == inst.operation_count
+    assert ops.num_operators == 7
 
     set_seed(13)
     sol = problem.generate_random_solution()
@@ -141,36 +142,70 @@ def test_neighborhood_operators_preserve_feasibility_and_do_not_mutate_parent():
             problem.validate_solution(sol)
             Chromosome.from_vector(inst, cand).validate(inst)
 
-    # MS operators must change flexible choices to valid local indices, not no-op.
-    assert any(not np.array_equal(ops.apply(4, sol), original_vec) for _ in range(10))
-    assert any(not np.array_equal(ops.apply(5, sol), original_vec) for _ in range(10))
+    # MS operators (actions 5 and 6) must change flexible choices to another valid local index, never no-op.
+    for _ in range(10):
+        assert not np.array_equal(ops.apply(5, sol), original_vec)
+        assert not np.array_equal(ops.apply(6, sol), original_vec)
 
 
-def test_find_critical_indices_only_selects_makespan_jobs(instance):
+def test_find_critical_indices_traces_disjunctive_critical_path(instance):
     problem = FJSPProblem(instance)
     ops = FJSPNeighborhoodOperators(problem)
-    # Schedule from hand vector [0, 1, 0, 1, 1, 1, 0, 0]: job 0 ends at 61, job 1 ends at 66 (makespan).
+    # Schedule from hand vector [0, 1, 0, 1, 1, 1, 0, 0]: job 0 ends at 61 on M1, job 1 ends at 66 on M0.
     sol = problem.evaluate([0, 1, 0, 1, 1, 1, 0, 0])
     assert sol.F[0] == 66
     os_part, _ = ops._split_vector(sol.decision_vector)
     assert ops._find_critical_indices(sol, os_part) == [1, 3]
 
+    # Cross-job machine dependency:
+    # Job 0: Op0 on M0(30), Op1 on M1(10) -> [0,30] on M0, [30,40] on M1 (Op1 has slack 25)
+    # Job 1: Op0 on M0(20), Op1 on M1(15) -> [30,50] on M0 (waits for Job 0 Op0!), [50,65] on M1 (makespan=65)
+    cross_inst = parse_instance("2 2\n2 1 1 30 1 2 10 0 100 1\n2 1 1 20 1 2 15 0 100 1\n")
+    cross_prob = FJSPProblem(cross_inst)
+    cross_ops = FJSPNeighborhoodOperators(cross_prob)
+    cross_sol = cross_prob.evaluate([0, 1, 0, 1, 0, 0, 0, 0])
+    assert cross_sol.F[0] == 65
+    cross_os, _ = cross_ops._split_vector(cross_sol.decision_vector)
+    # True critical path is Job0_Op0 (idx 0) -> Job1_Op0 (idx 1) -> Job1_Op1 (idx 3); Job0_Op1 (idx 2) is NOT critical.
+    assert cross_ops._find_critical_indices(cross_sol, cross_os) == [0, 1, 3]
+    assert cross_ops._sample_critical_blocks(cross_sol, cross_os) == [[0, 1]]
 
-def test_active_compaction_reorders_os_by_schedule_start_times():
-    # Job 0 (M0:5, M1:3) dispatched before Job 1 (M1:4 on gap [0, 4] before Job 0's op 1 at [5, 8]).
-    inst = parse_instance("2 2\n2 1 1 5 1 2 3 0 100 1\n1 1 2 4 0 100 1\n")
-    problem = FJSPProblem(inst)
-    ops = FJSPNeighborhoodOperators(problem)
-    sol = problem.evaluate([0, 0, 1, 0, 0, 0])
-    assert [(op.job, op.start) for op in sol.schedule.operations] == [(0, 0), (0, 5), (1, 0)]
-    compacted = ops.active_compaction(sol)
-    assert compacted[:3].tolist() == [0, 1, 0]
-    Chromosome.from_vector(inst, compacted).validate(inst)
+
+def test_n6_blocks_and_critical_ms_operators_follow_paper_rules():
+    # Build 3 jobs creating a critical block on M0 and flexible options only on critical/non-critical ops:
+    # Job 0: Op0 flexible (M0:10 or M1:4), Op1 fixed M1:2 -> non-critical if M1, critical on M0
+    # Job 1: Op0 flexible (M0:12 or M1:5)
+    # Job 2: Op0 fixed M1:1 (has huge slack, non-critical, flexible M1:1 or M0:9)
+    text = (
+        "3 2\n"
+        "1 2 1 10 2 4 0 50 1\n"
+        "1 2 1 12 2 5 0 50 1\n"
+        "1 2 2 1 1 9 0 50 1\n"
+    )
+    inst = parse_instance(text)
+    prob = FJSPProblem(inst)
+    ops = FJSPNeighborhoodOperators(prob)
+    # Assign Job 0 -> M0 (10), Job 1 -> M0 (12), Job 2 -> M1 (1).
+    # Critical path on M0: Job 0 [0,10] -> Job 1 [10,22] (makespan 22). Job 2 on M1 [0,1] is non-critical!
+    sol = prob.evaluate([0, 1, 2, 0, 0, 0])
+    assert sol.F[0] == 22
+
+    set_seed(5)
+    # N1 (N6, action 0), N3 (Critical Swap, action 2), N5 (Critical Insert, action 4) must reorder Job 0 & Job 1 on M0.
+    for act in (0, 2, 4):
+        cand_os = ops.apply(act, sol)[:3].tolist()
+        assert cand_os.index(1) < cand_os.index(0)
+
+    # N8 (action 5) and N9 (action 6) must ONLY mutate critical MS genes (Job 0 or Job 1, NOT non-critical Job 2 at MS idx 2).
+    for _ in range(20):
+        cand_n8 = ops.apply(5, sol)
+        cand_n9 = ops.apply(6, sol)
+        assert cand_n8[5] == 0 and (cand_n8[3] == 1 or cand_n8[4] == 1)
+        assert cand_n9[5] == 0 and (cand_n9[3] == 1 or cand_n9[4] == 1)
 
 
 @pytest.mark.parametrize("budget", [6, 7, 13, 40])
-@pytest.mark.parametrize("use_compaction", [True, False])
-def test_dqce_respects_budget_evaluates_once_and_archives_pareto(instance, budget, use_compaction):
+def test_dqce_respects_budget_evaluates_once_and_archives_pareto(instance, budget):
     set_seed(7)
     torch.manual_seed(7)
     problem = FJSPProblem(instance)
@@ -192,7 +227,6 @@ def test_dqce_respects_budget_evaluates_once_and_archives_pareto(instance, budge
             partitions=2,
             number_of_weight_neighborhood=3,
             dqn_config=dqn_cfg,
-            use_compaction=use_compaction,
         )
         archive = algorithm.run()
         assert calls.call_count == decoding.call_count == problem.evaluation_count == budget
@@ -224,7 +258,6 @@ def test_dqce_triggers_dqn_learning_and_is_reproducible(instance):
             number_of_weight_neighborhood=3,
             operator_config=FJSPOperatorConfig(0.8, 0.05),
             dqn_config=dqn_cfg,
-            use_compaction=True,
         )
         archive = algorithm.run()
         assert algorithm._agent is not None and algorithm._agent.learn_step_counter > 0
@@ -251,7 +284,6 @@ def test_dqce_checkpoint_and_custom_termination(instance):
     {"max_evaluation": 2},
     {"number_of_weight_neighborhood": 7},
     {"dqn_config": "invalid"},
-    {"use_compaction": "yes"},
 ])
 def test_dqce_bad_config_fails_before_any_evaluation(instance, kwargs):
     problem = FJSPProblem(instance)

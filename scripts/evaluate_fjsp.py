@@ -131,8 +131,6 @@ def load_config(config_path, root=ROOT):
         raise ValueError("algorithm.dqce must be a boolean")
     if use_dqce:
         _parse_dqn_config(settings.get("dqn"))
-        if "use_compaction" in settings and not isinstance(settings["use_compaction"], bool):
-            raise ValueError("algorithm.use_compaction must be a boolean")
 
     seeds = resolved.get("seeds")
     if (not isinstance(seeds, list) or not seeds or len(set(seeds)) != len(seeds)
@@ -209,7 +207,6 @@ def _run_dqce_case(instance, settings, seed, checkpoints, reference, known_front
     budget = settings["evaluations"]
     op_config = FJSPOperatorConfig(settings["crossover"], settings["mutation"])
     dqn_config = _parse_dqn_config(settings.get("dqn"))
-    use_compaction = settings.get("use_compaction", True)
     initializer_mode = settings.get("initializer", "baseline")
     q_config = parse_q_init_config(settings.get("q_init")) if initializer_mode != "baseline" else None
 
@@ -233,7 +230,6 @@ def _run_dqce_case(instance, settings, seed, checkpoints, reference, known_front
         partitions=settings["partitions"],
         operator_config=op_config,
         dqn_config=dqn_config,
-        use_compaction=use_compaction,
         variant=layout["variant"],
         micro_population_size=layout["micro_population_size"],
         initializer=initializer_mode,
@@ -266,7 +262,6 @@ def _run_dqce_case(instance, settings, seed, checkpoints, reference, known_front
         "algorithm": type(algorithm).__name__,
         "dqce": True,
         "dqn": asdict(dqn_config),
-        "use_compaction": use_compaction,
         "initializer": initializer_mode,
         "elapsed_seconds": elapsed,
         "archive_size": len(archive),

@@ -54,7 +54,7 @@ def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--instance", type=Path,
-                        default=root / "instance/main/Brandimate1993/Loose/Mk01/Mk01.fjs")
+                        default=root / "instance/main/Brandimate1993/Moderate/Mk01/Mk01.fjs")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--evaluations", type=int, default=1000, help="Total NFE, including initialization")
     parser.add_argument("--variant", choices=VARIANTS, default="baseline")
@@ -72,19 +72,21 @@ def main():
     parser.add_argument("--dqce", action="store_true", help="Enable parasite population with DQN local search")
     for flag, field, kind in DQN_FLAGS:
         parser.add_argument(flag, dest=f"dqn_{field}", type=kind, default=None)
-    parser.add_argument("--no-compaction", action="store_true", help="Disable active compaction in DQCE")
-    parser.add_argument("--output", type=Path, help="Save full archive, genes and schedules as a new JSON file")
+    parser.add_argument("--output", type=Path, help="Save full archive, genes and schedules to this folder")
     args = parser.parse_args()
     given_q_flags = [flag for flag, field, _ in Q_FLAGS if getattr(args, f"q_{field}") is not None]
     if args.initializer == "baseline" and given_q_flags:
         parser.error(f"{', '.join(given_q_flags)} require --initializer qlearning or hybrid_q_random")
     given_dqn_flags = [flag for flag, field, _ in DQN_FLAGS if getattr(args, f"dqn_{field}") is not None]
-    if args.no_compaction:
-        given_dqn_flags.append("--no-compaction")
     if not args.dqce and given_dqn_flags:
         parser.error(f"{', '.join(given_dqn_flags)} require --dqce")
-    if args.output is not None and args.output.exists():
-        parser.error("Output already exists; choose a new filename to preserve the previous run")
+    output_file = None
+    if args.output is not None:
+        rel_path = args.instance.resolve().relative_to(root / "instance")
+        output_file = root / "results" / args.output / rel_path.parent / f"{rel_path.stem}_seed{args.seed}.json"
+        if output_file.exists():
+            parser.error(f"Output file {output_file} is already exists, choose a new directory or seed to preserve the previous run")
+        output_file.parent.mkdir(parents=True, exist_ok=True)
     try:
         config = FJSPOperatorConfig(args.crossover, args.mutation)
         q_raw = {field: getattr(args, f"q_{field}") for _, field, _ in Q_FLAGS if getattr(args, f"q_{field}") is not None}
@@ -112,7 +114,6 @@ def main():
                 partitions=args.partitions,
                 operator_config=config,
                 dqn_config=dqn_config,
-                use_compaction=not args.no_compaction,
                 variant=args.variant,
                 micro_population_size=args.micro_population_size,
                 initializer=args.initializer,
@@ -168,7 +169,6 @@ def main():
     }
     if args.dqce:
         summary["dqn"] = asdict(dqn_config)
-        summary["use_compaction"] = not args.no_compaction
         summary["parasite_size"] = len(algorithm.parasite_population)
         summary["operator_selection_history"] = algorithm.operator_history
     if args.initializer != "baseline":
@@ -194,8 +194,7 @@ def main():
                   "decision_vector": resident.decision_vector.tolist()} for resident in group]
                 for group in algorithm.micro_populations
             ]
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        with args.output.open("x", encoding="utf-8") as file:
+        with output_file.open("x", encoding="utf-8") as file:
             json.dump(export, file, ensure_ascii=False, indent=2)
             file.write("\n")
         summary["output"] = str(args.output)

@@ -20,7 +20,6 @@
       "epochs": 1,
       "target_update_freq": 10
     },
-    "use_compaction": true,
     "q_init": {
       "alpha": 0.1,
       "gamma": 0.95,

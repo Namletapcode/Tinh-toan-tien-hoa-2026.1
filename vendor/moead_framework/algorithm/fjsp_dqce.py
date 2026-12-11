@@ -52,14 +52,11 @@ class DqceMixin:
     are stored through `_host_solutions` and `_feedback_to_host`.
     """
 
-    def __init__(self, dqn_config=None, use_compaction=True, **kwargs):
+    def __init__(self, dqn_config=None, **kwargs):
         self.dqn_config = DQNConfig() if dqn_config is None else dqn_config
         if not isinstance(self.dqn_config, DQNConfig):
             raise TypeError("dqn_config must be DQNConfig")
-        if not isinstance(use_compaction, bool):
-            raise TypeError("use_compaction must be bool")
         super().__init__(**kwargs)
-        self.use_compaction = use_compaction
         self.parasite_population = _none_dominated_filter([deepcopy(sol) for sol in self._host_solutions()])
         self.operator_history = []
         self._ls_ops = None
@@ -150,33 +147,6 @@ class DqceMixin:
             else:
                 updated_parasites.append(sol)
 
-        if self.use_compaction:
-            compacted_list = []
-            for sol in updated_parasites:
-                if self.current_eval >= self.max_evaluation or not self.termination_criteria.test():
-                    compacted_list.append(sol)
-                    continue
-
-                comp_vec = self._ls_ops.active_compaction(sol)
-                if np.array_equal(comp_vec, sol.decision_vector):
-                    compacted_list.append(sol)
-                    continue
-
-                comp_sol = self._evaluate_candidate(comp_vec, checkpoint=checkpoint)
-                if comp_sol is None:
-                    compacted_list.append(sol)
-                elif _dominates(comp_sol.F, sol.F):
-                    compacted_list.append(comp_sol)
-                    self._feedback_to_host(comp_sol)
-                elif not _dominates(sol.F, comp_sol.F):
-                    compacted_list.append(sol)
-                    compacted_list.append(comp_sol)
-                    self._feedback_to_host(comp_sol)
-                else:
-                    compacted_list.append(sol)
-
-            updated_parasites = compacted_list
-
         self.parasite_population = _none_dominated_filter(updated_parasites)
         total_actions = max(1, sum(action_counts))
         self.operator_history.append([c / total_actions for c in action_counts])
@@ -230,7 +200,7 @@ class FjspDqceMicroGWO(DqceMixin, MoeadMicroGWO):
 
 
 def create_fjsp_dqce(problem, max_evaluation=1000, number_of_weight_neighborhood=10,
-                     partitions=12, operator_config=None, dqn_config=None, use_compaction=True,
+                     partitions=12, operator_config=None, dqn_config=None,
                      variant="baseline", micro_population_size=4, initializer="baseline",
                      q_config=None):
     if not isinstance(problem, FJSPProblem):
@@ -262,7 +232,6 @@ def create_fjsp_dqce(problem, max_evaluation=1000, number_of_weight_neighborhood
 
     common = dict(
         dqn_config=dqn_cfg,
-        use_compaction=use_compaction,
         problem=problem,
         max_evaluation=max_evaluation,
         number_of_weight_neighborhood=number_of_weight_neighborhood,
