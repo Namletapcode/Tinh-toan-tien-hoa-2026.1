@@ -34,34 +34,34 @@
   ],
   "instances": [
     {
-      "id": "mk02_loose",
+      "id": "mk02",
       "family": "Brandimate1993",
       "path": "instance/main/Brandimate1993/Loose/Mk02/Mk02.fjs"
     },
     {
-      "id": "mk06_moderate",
+      "id": "mk06",
       "family": "Brandimate1993",
-      "path": "instance/main/Brandimate1993/Moderate/Mk06/Mk06.fjs"
+      "path": "instance/main/Brandimate1993/Loose/Mk06/Mk06.fjs"
     },
     {
-      "id": "mk09_tight",
+      "id": "mk09",
       "family": "Brandimate1993",
-      "path": "instance/main/Brandimate1993/Tight/Mk09/Mk09.fjs"
+      "path": "instance/main/Brandimate1993/Loose/Mk09/Mk09.fjs"
     },
     {
-      "id": "03a_loose",
+      "id": "03a",
       "family": "DauzerePeresPaulli1994",
       "path": "instance/main/DauzerePeresPaulli1994/Loose/03a/03a.fjs"
     },
     {
-      "id": "08a_moderate",
+      "id": "08a",
       "family": "DauzerePeresPaulli1994",
-      "path": "instance/main/DauzerePeresPaulli1994/Moderate/08a/08a.fjs"
+      "path": "instance/main/DauzerePeresPaulli1994/Loose/08a/08a.fjs"
     },
     {
-      "id": "12a_tight",
+      "id": "12a",
       "family": "DauzerePeresPaulli1994",
-      "path": "instance/main/DauzerePeresPaulli1994/Tight/12a/12a.fjs"
+      "path": "instance/main/DauzerePeresPaulli1994/Loose/12a/12a.fjs"
     }
   ]
 }

@@ -132,18 +132,18 @@ def test_construction_env_reproduces_decoder_for_every_action_sequence():
     for _ in range(60):
         inst = _random_instance(rng)
         env = FJSPConstructionEnv(inst)
-        total_makespan = total_twt = 0
+        total_makespan = total_workload = 0
         while not env.finished:
             _, job_rule, machine_rule = ACTIONS[rng.randrange(len(ACTIONS))]
             job = job_rule(env)
-            d_makespan, d_twt = env.step(job, machine_rule(env, job))
-            assert d_makespan >= 0 and d_twt >= 0
+            d_makespan, d_workload = env.step(job, machine_rule(env, job))
+            assert d_makespan >= 0 and d_workload >= 0
             total_makespan += d_makespan
-            total_twt += d_twt
+            total_workload += d_workload
         chromosome = env.chromosome()
         chromosome.validate(inst)
         schedule = decode(inst, chromosome)
-        assert schedule.objectives == (env.makespan, env.twt) == (total_makespan, total_twt)
+        assert schedule.objectives == (env.makespan, env.total_workload) == (total_makespan, total_workload)
 
 
 def test_episode_return_equals_weighted_normalized_objective():
@@ -361,7 +361,7 @@ def test_invalid_initializer_or_budget_fails_before_any_nfe(instance):
 
 def test_qinit_validation_protocol_config_is_valid():
     protocol, _ = RUNNER.load_config(ROOT / "scripts/configs/qinit_validation.json", root=ROOT)
-    assert len(protocol["instances"]) == 84
+    assert len(protocol["instances"]) == 28
     assert protocol["algorithm"]["initializer"] == "hybrid_q_random"
     assert protocol["checkpoints"] == [13, 250, 500, 1000]
 
@@ -459,7 +459,7 @@ def test_pilot6_configs_are_valid_and_share_one_protocol(mode):
     RUNNER.load_config(ROOT / f"scripts/configs/qinit_pilot6_{mode}.json", root=ROOT)
     assert raw["algorithm"].get("initializer", "baseline") == mode
     assert [entry["id"] for entry in raw["instances"]] == [
-        "mk02_loose", "mk06_moderate", "mk09_tight", "03a_loose", "08a_moderate", "12a_tight"]
+        "mk02", "mk06", "mk09", "03a", "08a", "12a"]
     reference = json.loads((ROOT / "scripts/configs/baseline_validation.json").read_text(encoding="utf-8"))
     for key in ("seeds", "repeat_seed", "checkpoints", "hv_reference"):
         assert raw[key] == reference[key]

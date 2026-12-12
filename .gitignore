@@ -28,6 +28,7 @@ dist/
 # Generated experiment artifacts (docs/archive/setup remains tracked).
 paper/
 
-# Ignore heavy experiment results, keep only comparison_all summary.
+# Ignore heavy experiment results, keep comparison summaries only.
 /results/*
-!/results/comparison_all/
+!/results/comparison_makespan_twt/
+!/results/comparison_makespan_workload/

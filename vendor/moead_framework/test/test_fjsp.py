@@ -151,7 +151,8 @@ def test_hand_calculated_fattahi_schedule_and_makespan_twt(fattahi):
     assert schedule.machine_loads == (66, 61)
     assert schedule.completion_times == (61, 66)
     assert schedule.twt == 2 * 11 + 1 * 6
-    assert schedule.objectives == (66, 28)
+    assert schedule.total_workload == 127
+    assert schedule.objectives == (66, 127)
     validate_schedule(fattahi, schedule)
     decode(fattahi, random_chromosome(fattahi, random.Random(42)))
     assert decode(fattahi, chromosome) == schedule  # No hidden decoder state.
@@ -161,7 +162,7 @@ def test_decoder_inserts_before_the_first_existing_machine_operation():
     instance = parse_instance("2 2\n2 1 1 5 1 2 3 0 100 1\n1 1 2 4 0 100 1\n")
     schedule = decode(instance, Chromosome((0, 0, 1), (0, 0, 0)))
     assert schedule.operations[-1] == ScheduledOperation(1, 0, 1, 0, 4)
-    assert schedule.objectives == (8, 0)
+    assert schedule.objectives == (8, 12)
     validate_schedule(instance, schedule)
 
 
@@ -171,7 +172,7 @@ def test_decoder_fills_an_internal_gap_at_exact_endpoint_boundaries():
     )
     schedule = decode(instance, Chromosome((0, 0, 1, 1, 2, 2), (0,) * 6))
     assert schedule.operations[-1] == ScheduledOperation(2, 1, 1, 5, 11)
-    assert schedule.objectives == (13, 0)
+    assert schedule.objectives == (13, 26)
     validate_schedule(instance, schedule)
 
 
@@ -182,7 +183,7 @@ def test_ms_offsets_use_job_operation_order_with_unequal_job_lengths():
     schedule = decode(instance, Chromosome((1, 0, 1), (1, 0, 0)))
     assert [op.machine for op in schedule.operations] == [1, 0, 0]
     assert [op.duration for op in schedule.operations] == [2, 8, 3]
-    assert schedule.objectives == (11, 0)
+    assert schedule.objectives == (11, 13)
     validate_schedule(instance, schedule)
 
 
@@ -190,7 +191,7 @@ def test_zero_duration_operations_can_share_endpoints_but_respect_precedence():
     instance = parse_instance("1 1\n3 1 1 0 1 1 3 1 1 0 0 100 1\n")
     schedule = decode(instance, Chromosome((0, 0, 0), (0, 0, 0)))
     assert [(op.start, op.end) for op in schedule.operations] == [(0, 0), (0, 3), (3, 3)]
-    assert schedule.objectives == (3, 0)
+    assert schedule.objectives == (3, 3)
     validate_schedule(instance, schedule)
 
 
@@ -198,7 +199,7 @@ def test_zero_duration_operation_is_not_inserted_inside_a_busy_interval():
     instance = parse_instance("2 2\n1 1 1 10 0 100 1\n2 1 2 5 1 1 0 0 100 1\n")
     schedule = decode(instance, Chromosome((0, 1, 1), (0, 0, 0)))
     assert schedule.operations[-1] == ScheduledOperation(1, 1, 0, 10, 10)
-    assert schedule.objectives == (10, 0)
+    assert schedule.objectives == (10, 15)
     validate_schedule(instance, schedule)
 
 
@@ -206,7 +207,7 @@ def test_release_date_delays_the_first_operation_of_a_job():
     instance = parse_instance("1 1\n1 1 1 5 3 10 2\n")
     schedule = decode(instance, Chromosome((0,), (0,)))
     assert schedule.operations[0] == ScheduledOperation(0, 0, 0, 3, 8)
-    assert schedule.objectives == (8, 0)
+    assert schedule.objectives == (8, 5)
     validate_schedule(instance, schedule)
 
 
@@ -309,13 +310,8 @@ def _exhaustive_machine_order_front(instance):
                 completion = tuple(
                     ends[offsets[j] + len(job) - 1] for j, job in enumerate(instance.jobs)
                 )
-                twt = sum(
-                    weight * max(0, completion_time - due)
-                    for completion_time, due, weight in zip(
-                        completion, instance.due_dates, instance.weights
-                    )
-                )
-                points.add((max(completion), twt))
+                total_workload = sum(op.duration for op in selected)
+                points.add((max(completion), total_workload))
     return _pareto(points)
 
 
@@ -353,7 +349,7 @@ def test_all_repository_instances_decode_to_valid_schedules(repository_instances
             pytest.fail(f"{path}, seed {seed}: {error}")
         assert schedule.total_workload == sum(op.duration for op in schedule.operations), path.name
         assert schedule.makespan == max(op.end for op in schedule.operations), path.name
-        assert schedule.objectives == (schedule.makespan, schedule.twt)
+        assert schedule.objectives == (schedule.makespan, schedule.total_workload)
 
 
 def test_main_instances_carry_release_due_and_weight(repository_instances):

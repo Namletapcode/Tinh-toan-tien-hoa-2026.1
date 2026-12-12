@@ -50,7 +50,8 @@ class Schedule:
 
     @property
     def objectives(self) -> tuple[int, int]:
-        return self.makespan, self.twt
+        # Trả về cặp mục tiêu (Makespan, Total Workload)
+        return self.makespan, self.total_workload
 
 
 def _earliest_slot(busy: list[ScheduledOperation], ready: int, duration: int) -> tuple[int, int]:

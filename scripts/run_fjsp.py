@@ -1,4 +1,4 @@
-"""Run MOEA/D on a bi-objective FJSP instance (Makespan, TWT).
+"""Run MOEA/D on a bi-objective FJSP instance (Makespan, Total Workload).
 
 The default `--initializer baseline` runs the unchanged basic Moead; the other modes
 only replace population initialization (see docs/QINIT.md).
@@ -12,7 +12,6 @@ from pathlib import Path
 from time import perf_counter
 
 from moead_framework.algorithm.fjsp import create_fjsp_moead
-from moead_framework.algorithm.fjsp_dqce import create_fjsp_dqce
 from moead_framework.algorithm.fjsp_qinit import (
     INITIALIZER_MODES,
     build_initializer,
@@ -23,7 +22,6 @@ from moead_framework.algorithm.fjsp_variants import (
     VARIANTS, create_fjsp_variant, population_layout, population_solutions,
 )
 from moead_framework.core.genetic_operator.fjsp import FJSPOperatorConfig
-from moead_framework.core.reinforcement_learning.dqn_agent import DQNConfig
 from moead_framework.problem.fjsp import FJSPProblem
 from moead_framework.tool.result import set_seed
 
@@ -102,6 +100,9 @@ def main():
         start = perf_counter()
         dqn_config = None
         if args.dqce:
+            from moead_framework.algorithm.fjsp_dqce import create_fjsp_dqce
+            from moead_framework.core.reinforcement_learning.dqn_agent import DQNConfig
+
             dqn_raw = {field: getattr(args, f"dqn_{field}")
                        for _, field, _ in DQN_FLAGS if getattr(args, f"dqn_{field}") is not None}
             dqn_config = DQNConfig(**dqn_raw)
@@ -153,7 +154,7 @@ def main():
         **layout,
         "aggregation": "Tchebycheff",
         "seed": args.seed,
-        "objective_names": ["makespan", "twt"],
+        "objective_names": ["makespan", "total_workload"],
         "directions": ["minimize"] * 2,
         "partitions": args.partitions,
         "neighbors": args.neighbors,

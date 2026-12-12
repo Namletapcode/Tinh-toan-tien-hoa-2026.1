@@ -73,10 +73,10 @@ def test_bounds_are_data_only_and_handle_constant_objectives_and_zero_times():
     instance = parse_instance("1 1\n2 1 1 3 1 1 4 0 7 1\n")
     bounds = objective_bounds(instance)
     assert bounds["lower"][0] == bounds["upper"][0] == 7
-    assert bounds["lower"][1] == 0
-    assert bounds["upper"][1] == 0
+    assert bounds["lower"][1] == 7
+    assert bounds["upper"][1] == 7
     assert 0 in bounds["constant_objectives"] and 1 in bounds["constant_objectives"]
-    assert normalized_hypervolume([[7, 0]], bounds) == pytest.approx(1)
+    assert normalized_hypervolume([[7, 7]], bounds) == pytest.approx(1)
     zero = parse_instance("1 1\n1 1 1 0 0 0 1\n")
     assert normalized_hypervolume([[0, 0]], objective_bounds(zero)) == pytest.approx(1)
 
@@ -85,7 +85,7 @@ def test_fattahi_bounds_cover_hand_schedule_point():
     instance = parse_instance(FATTAHI_TEXT, name="fattahi1")
     bounds = objective_bounds(instance)
     point = decode(instance, Chromosome((0, 1, 0, 1), (1, 1, 0, 0))).objectives
-    assert point == (66, 28)
+    assert point == (66, 127)
     assert bounds["lower"][0] <= point[0] <= bounds["upper"][0]
     assert bounds["lower"][1] <= point[1] <= bounds["upper"][1]
     assert 0 < normalized_hypervolume([point], bounds) <= 1
@@ -183,7 +183,7 @@ def test_interrupted_study_resumes_only_missing_runs(tmp_path, monkeypatch):
 def test_fixed_bounds_cover_the_protocol_instances_before_optimization():
     protocol, _ = RUNNER.load_config(ROOT / "scripts/configs/baseline_validation.json", root=ROOT)
     rng = random.Random(17)
-    assert len(protocol["instances"]) == 84
+    assert len(protocol["instances"]) == 28
     for entry in protocol["instances"]:
         instance = load_instance(ROOT / entry["path"])
         point = decode(instance, random_chromosome(instance, rng)).objectives
@@ -192,13 +192,13 @@ def test_fixed_bounds_cover_the_protocol_instances_before_optimization():
 
 def test_discover_main_instances_covers_both_families():
     entries = RUNNER.discover_main_instances(ROOT)
-    assert len(entries) == 84
-    assert len({entry["id"] for entry in entries}) == 84
+    assert len(entries) == 28
+    assert len({entry["id"] for entry in entries}) == 28
     families = {entry["family"] for entry in entries}
     assert families == {"Brandimate1993", "DauzerePeresPaulli1994"}
-    assert sum(1 for entry in entries if entry["family"] == "Brandimate1993") == 30
-    assert sum(1 for entry in entries if entry["family"] == "DauzerePeresPaulli1994") == 54
-    assert entries[0]["id"] == "mk01_loose"
+    assert sum(1 for entry in entries if entry["family"] == "Brandimate1993") == 10
+    assert sum(1 for entry in entries if entry["family"] == "DauzerePeresPaulli1994") == 18
+    assert entries[0]["id"] == "mk01"
     assert (ROOT / entries[0]["path"]).is_file()
     RUNNER.load_config(ROOT / "scripts/configs/baseline_validation.json", root=ROOT)
 

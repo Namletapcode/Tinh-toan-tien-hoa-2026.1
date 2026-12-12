@@ -56,33 +56,35 @@ def _is_int(value):
 
 
 def discover_main_instances(root=ROOT):
-    """List all 84 .fjs instances under instance/main in canonical family/due-date order."""
+    """List the 28 unique .fjs instances under instance/main (read from Loose/)."""
     root = Path(root).resolve()
     base = (root / MAIN_INSTANCE_ROOT).resolve()
     if not base.is_dir():
         raise ValueError(f"Missing main instance directory: {MAIN_INSTANCE_ROOT}")
-    due_rank = {name: index for index, name in enumerate(DUE_DATE_LEVELS)}
     family_rank = {name: index for index, name in enumerate(MAIN_FAMILIES)}
     entries = []
+    # Loose/Moderate/Tight dùng chung job/máy/thời gian xử lý, chỉ lấy 1 bản từ Loose/.
     for path in sorted(base.rglob("*.fjs")):
         relative = path.relative_to(root).as_posix()
         parts = path.relative_to(base).parts
         if len(parts) != 4:
             raise ValueError(f"Unexpected instance path layout: {relative}")
         family, due, folder, filename = parts
-        if family not in family_rank or due not in due_rank:
+        if family not in family_rank or due not in DUE_DATE_LEVELS:
             raise ValueError(f"Unsupported family or due-date level in {relative}")
         if folder != path.stem or filename != f"{path.stem}.fjs":
             raise ValueError(f"Instance file must be Name/Name.fjs: {relative}")
+        if due != "Loose":
+            continue
         entries.append({
-            "id": f"{path.stem.lower()}_{due.lower()}",
+            "id": path.stem.lower(),
             "family": family,
             "path": relative,
-            "_sort": (family_rank[family], due_rank[due], path.stem.lower()),
+            "_sort": (family_rank[family], path.stem.lower()),
         })
     entries.sort(key=lambda entry: entry.pop("_sort"))
-    if len(entries) != 84:
-        raise ValueError(f"Expected 84 main instances, found {len(entries)}")
+    if len(entries) != 28:
+        raise ValueError(f"Expected 28 main instances, found {len(entries)}")
     return entries
 
 
@@ -367,7 +369,7 @@ def _summarize_instance(identifier, family, cases, bounds):
     final_hvs = [c["final_hv"] for c in cases]
     time_mean, time_std = stats("elapsed_seconds")
     cmax_vals = [c["min_objectives"][0] for c in cases]
-    twt_vals = [c["min_objectives"][1] for c in cases]
+    workload_vals = [c["min_objectives"][1] for c in cases]
     valid_runs = sum(
         1 for c in cases
         if c["all_schedules_valid"] and c["archive_matches_history"] and c["hv_monotonic"]
@@ -393,9 +395,9 @@ def _summarize_instance(identifier, family, cases, bounds):
         "makespan_best": min(cmax_vals),
         "makespan_mean": mean(cmax_vals),
         "makespan_std": stdev(cmax_vals) if len(cmax_vals) > 1 else 0.0,
-        "twt_best": min(twt_vals),
-        "twt_mean": mean(twt_vals),
-        "twt_std": stdev(twt_vals) if len(twt_vals) > 1 else 0.0,
+        "total_workload_best": min(workload_vals),
+        "total_workload_mean": mean(workload_vals),
+        "total_workload_std": stdev(workload_vals) if len(workload_vals) > 1 else 0.0,
         "archive_size_mean": mean(c["archive_size"] for c in cases),
         "seconds_mean": time_mean,
         "seconds_std": time_std,
@@ -564,7 +566,7 @@ def run_study(config_path, output_dir, resume=False, make_plot=True, root=ROOT):
                 "final_hv": case["final_hv"],
                 "hv_gain": case["hv_gain"],
                 "makespan": case["min_objectives"][0],
-                "twt": case["min_objectives"][1],
+                "total_workload": case["min_objectives"][1],
                 "archive_size": case["archive_size"],
                 "elapsed_seconds": case["elapsed_seconds"],
                 "valid": check["valid"],
@@ -634,13 +636,13 @@ def run_study(config_path, output_dir, resume=False, make_plot=True, root=ROOT):
         "",
         f"{total} lượt chạy chính; {len(replay_checks)} lượt replay.",
         "",
-        "| Instance | Final HV mean +/- SD | Mean HV gain | Best Cmax | Mean seconds | Valid |",
-        "| --- | ---: | ---: | ---: | ---: | ---: |",
+        "| Instance | Final HV mean +/- SD | Mean HV gain | Best Cmax | Best Workload | Mean seconds | Valid |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     markdown += [
         f"| {s['instance']} | {s['final_hv_mean']:.6f} +/- {s['final_hv_std']:.6f} | "
-        f"{s['hv_gain_mean']:.6f} | {s['makespan_best']} | {s['seconds_mean']:.3f} | "
-        f"{s['valid_runs']}/{s['runs']} |"
+        f"{s['hv_gain_mean']:.6f} | {s['makespan_best']} | {s['total_workload_best']} | "
+        f"{s['seconds_mean']:.3f} | {s['valid_runs']}/{s['runs']} |"
         for s in summaries
     ]
     (output_dir / "summary.md").write_text("\n".join(markdown) + "\n", encoding="utf-8")

@@ -1,18 +1,19 @@
-"""Tabular Q-learning population initializer for bi-objective FJSP (Makespan, TWT).
+"""Tabular Q-learning population initializer for bi-objective FJSP (Makespan, Total Workload).
 
 Markov decision process (one episode = one constructed chromosome = one NFE):
 
-- State  s = (weight bin of the episode's subproblem, progress bin, tardiness-pressure bin).
+- State  s = (weight bin of the episode's subproblem, progress bin, load-imbalance bin).
   The weight bin lets one table learn different policies for makespan- and
-  TWT-oriented subproblems; progress and tardiness pressure describe the
+  workload-oriented subproblems; progress and load imbalance describe the
   partial schedule (see `FJSPConstructionEnv`).
 - Action a = composite dispatching rule (job rule x machine rule), e.g. MWKR+ECT.
   Every action dispatches the next operation of an eligible job on one of its
   eligible machines, so every episode yields a feasible OS/MS chromosome.
-- Reward r_t = -(l_1 * dCmax_t / s_C + l_2 * dTWT_t / s_T), where (l_1, l_2) is the
+- Reward r_t = -(l_1 * dCmax_t / s_C + l_2 * dW_t / s_W), where (l_1, l_2) is the
   subproblem weight vector, s_C is a data-only makespan lower bound and
-  s_T = sum(w_j) * s_C. Increments telescope, so the undiscounted return equals
-  minus the weighted normalized objective of the final schedule.
+  s_W is a data-only total workload lower bound. Increments telescope, so the
+  undiscounted return equals minus the weighted normalized objective of the
+  final schedule.
 - Update: off-policy Q-learning
   Q(s,a) <- Q(s,a) + alpha * (r + gamma * max_a' Q(s',a') - Q(s,a)),
   applied (in reverse step order) only after the candidate has been evaluated,
@@ -31,9 +32,14 @@ import numpy as np
 from moead_framework.problem.fjsp import FJSPProblem
 
 from .abstract_initializer import AbstractInitializer, validate_population_size
-from .fjsp_construction import ACTIONS, FJSPConstructionEnv, makespan_lower_bound
+from .fjsp_construction import (
+    ACTIONS,
+    FJSPConstructionEnv,
+    makespan_lower_bound,
+    workload_lower_bound,
+)
 
-TARDY_BINS = 3
+LOAD_BINS = 3
 
 
 @dataclass(frozen=True)
@@ -126,7 +132,7 @@ class QLearningInitializer(AbstractInitializer):
 
     @property
     def state_count(self):
-        return self.config.weight_bins * self.config.progress_bins * TARDY_BINS
+        return self.config.weight_bins * self.config.progress_bins * LOAD_BINS
 
     def reset_table(self):
         self.q_table = np.zeros((self.state_count, len(ACTIONS)), dtype=float)
@@ -137,9 +143,9 @@ class QLearningInitializer(AbstractInitializer):
     def state(self, env, weight_bin):
         bins = self.config.progress_bins
         progress = min(bins - 1, env.scheduled * bins // env.operation_count)
-        pressure = env.tardy_pressure()
-        tardy = 0 if pressure == 0 else (1 if pressure <= 0.5 else 2)
-        return (weight_bin * bins + progress) * TARDY_BINS + tardy
+        imbalance = env.load_imbalance()
+        load_bin = 0 if imbalance == 0 else (1 if imbalance <= 0.35 else 2)
+        return (weight_bin * bins + progress) * LOAD_BINS + load_bin
 
     def choose_action(self, state, epsilon):
         if random.random() < epsilon:
@@ -155,7 +161,7 @@ class QLearningInitializer(AbstractInitializer):
         if self.q_table is None:
             self.reset_table()
         env.reset()
-        scale_c, scale_t = scales
+        scale_c, scale_w = scales
         weight_bin = self.weight_bin(weight)
         transitions = []
         state = self.state(env, weight_bin)
@@ -163,12 +169,12 @@ class QLearningInitializer(AbstractInitializer):
             action = self.choose_action(state, epsilon)
             _, job_rule, machine_rule = ACTIONS[action]
             job = job_rule(env)
-            d_makespan, d_twt = env.step(job, machine_rule(env, job))
-            reward = -(weight[0] * d_makespan / scale_c + weight[1] * d_twt / scale_t)
+            d_makespan, d_workload = env.step(job, machine_rule(env, job))
+            reward = -(weight[0] * d_makespan / scale_c + weight[1] * d_workload / scale_w)
             next_state = None if env.finished else self.state(env, weight_bin)
             transitions.append((state, action, reward, next_state))
             state = next_state
-        return env.chromosome(), transitions, [env.makespan, env.twt]
+        return env.chromosome(), transitions, [env.makespan, env.total_workload]
 
     def learn(self, transitions):
         """Q-learning TD updates, replayed from the last step back to the first."""
@@ -181,7 +187,8 @@ class QLearningInitializer(AbstractInitializer):
     @staticmethod
     def scales(instance):
         scale_c = float(max(1, makespan_lower_bound(instance)))
-        return scale_c, float(max(1.0, sum(instance.weights) * scale_c))
+        scale_w = float(max(1, workload_lower_bound(instance)))
+        return scale_c, scale_w
 
     # --- AbstractInitializer ---
 
@@ -261,7 +268,7 @@ class QLearningInitializer(AbstractInitializer):
         return population
 
     def greedy_policy(self):
-        """Greedy action name per visited (weight bin, progress bin, tardy bin) state."""
+        """Greedy action name per visited (weight bin, progress bin, load-imbalance bin) state."""
         if self.q_table is None:
             return {}
         policy = {}
@@ -270,7 +277,7 @@ class QLearningInitializer(AbstractInitializer):
             row = self.q_table[state]
             if not np.any(row):
                 continue
-            weight_bin, rest = divmod(state, bins * TARDY_BINS)
-            progress, tardy = divmod(rest, TARDY_BINS)
-            policy[f"w{weight_bin}-p{progress}-t{tardy}"] = self.action_names[int(row.argmax())]
+            weight_bin, rest = divmod(state, bins * LOAD_BINS)
+            progress, load_bin = divmod(rest, LOAD_BINS)
+            policy[f"w{weight_bin}-p{progress}-l{load_bin}"] = self.action_names[int(row.argmax())]
         return policy

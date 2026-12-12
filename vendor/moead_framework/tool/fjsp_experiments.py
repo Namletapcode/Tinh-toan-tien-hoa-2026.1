@@ -29,7 +29,7 @@ def digest(value):
 
 
 def objective_bounds(instance):
-    """Data-only lower bounds and conservative upper bounds for Makespan and TWT.
+    """Data-only lower bounds and conservative upper bounds for Makespan and Total Workload.
 
     The decoder never inserts voluntary idle time beyond release-date waits: its
     makespan is at most the sum of selected durations after releases, bounded by
@@ -51,13 +51,11 @@ def objective_bounds(instance):
         max(forced_loads, default=0),
     )
     makespan_upper = latest_release + serial_max
-    twt_lower = 0
-    twt_upper = sum(
-        weight * max(0, makespan_upper - due)
-        for due, weight in zip(instance.due_dates, instance.weights)
-    )
-    lower = [makespan_lower, twt_lower]
-    upper = [makespan_upper, twt_upper]
+    # Cận dưới/trên của Total Workload là tổng min/max thời gian xử lý mọi công đoạn.
+    workload_lower = sum(sum(job) for job in minima)
+    workload_upper = serial_max
+    lower = [makespan_lower, workload_lower]
+    upper = [makespan_upper, workload_upper]
     return {"lower": lower, "upper": upper,
             "span": [max(hi - lo, 1) for lo, hi in zip(lower, upper)],
             "constant_objectives": [i for i, (lo, hi) in enumerate(zip(lower, upper)) if lo == hi]}
@@ -245,9 +243,9 @@ def summarize_cases(identifier, family, cases, bounds):
         "makespan_best": min(c["min_objectives"][0] for c in cases),
         "makespan_mean": mean(c["min_objectives"][0] for c in cases),
         "makespan_std": stdev([c["min_objectives"][0] for c in cases]) if len(cases) > 1 else 0.0,
-        "twt_best": min(c["min_objectives"][1] for c in cases),
-        "twt_mean": mean(c["min_objectives"][1] for c in cases),
-        "twt_std": stdev([c["min_objectives"][1] for c in cases]) if len(cases) > 1 else 0.0,
+        "total_workload_best": min(c["min_objectives"][1] for c in cases),
+        "total_workload_mean": mean(c["min_objectives"][1] for c in cases),
+        "total_workload_std": stdev([c["min_objectives"][1] for c in cases]) if len(cases) > 1 else 0.0,
         "archive_size_mean": mean(c["archive_size"] for c in cases),
         "seconds_mean": time_mean, "seconds_std": time_std,
         "valid_runs": sum(c["all_schedules_valid"] and c["archive_matches_history"] and c["hv_monotonic"] for c in cases),

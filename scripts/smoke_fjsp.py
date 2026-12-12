@@ -41,7 +41,7 @@ def main():
         "jobs": instance.job_count,
         "machines": instance.machine_count,
         "operations": instance.operation_count,
-        "objectives": dict(zip(("makespan", "twt"), schedule.objectives)),
+        "objectives": dict(zip(("makespan", "total_workload"), schedule.objectives)),
         "completion_times": schedule.completion_times,
         "machine_loads": schedule.machine_loads,
         "feasible": True,

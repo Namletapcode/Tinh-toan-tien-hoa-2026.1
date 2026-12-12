@@ -3,9 +3,10 @@
 The environment builds one OS/MS chromosome operation by operation and keeps
 the partial schedule with exactly the decoder's semantics (release dates,
 earliest-feasible gap insertion). Because of that, the per-step objective
-increments telescope to the final (Makespan, TWT) that `FJSPProblem.evaluate`
-returns for the finished chromosome. The environment never calls `evaluate`
-and never counts NFE: it is the construction procedure of one candidate.
+increments telescope to the final (Makespan, Total Workload) that
+`FJSPProblem.evaluate` returns for the finished chromosome. The environment
+never calls `evaluate` and never counts NFE: it is the construction procedure
+of one candidate.
 """
 
 import random
@@ -34,7 +35,8 @@ class FJSPConstructionEnv:
         self.os_genes = []
         self.ms_genes = [0] * self.operation_count
         self.makespan = 0
-        self.twt = 0
+        self.total_workload = 0
+        self.machine_loads = [0] * inst.machine_count
 
     @property
     def scheduled(self):
@@ -56,20 +58,18 @@ class FJSPConstructionEnv:
         start, position = _earliest_slot(self.busy[option.machine], self.job_ready[job], option.duration)
         return start, position, option
 
-    def slack(self, job):
-        return self.instance.due_dates[job] - self.job_ready[job] - self.remaining_work[job]
-
-    def tardy_pressure(self):
-        """Fraction of unfinished jobs that are late even if all remaining work ran back to back."""
-        unfinished = self.available_jobs()
-        if not unfinished:
+    def load_imbalance(self):
+        # Độ lệch tương đối giữa máy tải cao nhất và tải trung bình, nằm trong [0, 1].
+        max_load = max(self.machine_loads, default=0)
+        if max_load == 0:
             return 0.0
-        return sum(self.slack(j) < 0 for j in unfinished) / len(unfinished)
+        mean_load = self.total_workload / len(self.machine_loads)
+        return (max_load - mean_load) / max_load
 
     def step(self, job, choice):
         """Dispatch the next operation of `job` on local alternative `choice`.
 
-        :return: (makespan increase, weighted tardiness incurred) of this step.
+        :return: (makespan increase, workload increase) of this step.
         """
         operation = self.next_op[job]
         start, position, option = self.slot(job, choice)
@@ -83,11 +83,10 @@ class FJSPConstructionEnv:
 
         delta_makespan = max(0, end - self.makespan)
         self.makespan += delta_makespan
-        delta_twt = 0
-        if self.next_op[job] == len(self.instance.jobs[job]):
-            delta_twt = self.instance.weights[job] * max(0, end - self.instance.due_dates[job])
-            self.twt += delta_twt
-        return delta_makespan, delta_twt
+        delta_workload = option.duration
+        self.total_workload += delta_workload
+        self.machine_loads[option.machine] += delta_workload
+        return delta_makespan, delta_workload
 
     def chromosome(self):
         if not self.finished:
@@ -130,13 +129,11 @@ def job_mwkr(env):
     return _argbest(env.available_jobs(), lambda j: -env.remaining_work[j])
 
 
-def job_weighted_slack(env):
-    """Weighted minimum slack: late heavy jobs first, then tight heavy jobs (TWT oriented)."""
-    weights = env.instance.weights
-
+def job_workload_saving(env):
+    """Ưu tiên job có công đoạn kế tiếp chênh lệch thời gian giữa các máy lớn nhất."""
     def key(j):
-        slack = env.slack(j)
-        return slack * weights[j] if slack < 0 else slack / weights[j]
+        durations = [option.duration for option in env.options(j)]
+        return -(max(durations) - min(durations))
 
     return _argbest(env.available_jobs(), key)
 
@@ -173,7 +170,7 @@ def machine_shortest_processing(env, job):
 
 JOB_RULES = (
     ("MWKR", job_mwkr),
-    ("WSLACK", job_weighted_slack),
+    ("WSAVE", job_workload_saving),
     ("EEC", job_earliest_completion),
     ("RANDOM", job_random),
 )
@@ -199,3 +196,8 @@ def makespan_lower_bound(instance):
                 forced[options[0].machine] += options[0].duration
     chains = max(release + sum(job) for release, job in zip(instance.release_dates, minima))
     return max(chains, average_load, max(forced))
+
+
+def workload_lower_bound(instance):
+    # Tổng thời gian gia công nhỏ nhất của mọi công đoạn.
+    return sum(min(o.duration for o in ops) for job in instance.jobs for ops in job)

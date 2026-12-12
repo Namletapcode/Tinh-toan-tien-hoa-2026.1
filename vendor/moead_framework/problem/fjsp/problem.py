@@ -22,7 +22,7 @@ class FJSPProblem(Problem):
         self.evaluation_count = 0
 
     def evaluate(self, x):
-        """Decode once, obtain Makespan and TWT and retain the immutable schedule.
+        """Decode once, obtain Makespan and Total Workload and retain the immutable schedule.
 
         Invalid genes are rejected rather than rounded or silently repaired.
         Re-evaluation always decodes again; it never trusts an old schedule cache.

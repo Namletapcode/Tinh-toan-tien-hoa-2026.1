@@ -1,7 +1,7 @@
 """So sánh nhiều study (baseline và các biến thể khởi tạo) trên cùng protocol.
 
 Mỗi instance: HV cuối và theo checkpoint, IGD+ trên reference front gộp từ TẤT CẢ
-study, C-metric gộp, Cmax/TWT tốt nhất, kích thước archive và thời gian. Mỗi biến
+study, C-metric gộp, Cmax/Workload tốt nhất, kích thước archive và thời gian. Mỗi biến
 thể được kiểm định với baseline bằng Mann–Whitney U hai phía (p chính xác qua
 hoán vị), ghi +/=/- ở mức alpha.
 
@@ -126,7 +126,7 @@ def compare(studies, baseline_name, output_dir, alpha=0.05):
                 "hv0": [c["initial_hv"] for c in cases],
                 "igd": [igd_plus(c["objective_vectors"], reference, bounds) for c in cases],
                 "cmax": [c["min_objectives"][0] for c in cases],
-                "twt": [c["min_objectives"][1] for c in cases],
+                "total_workload": [c["min_objectives"][1] for c in cases],
                 "archive": [c["archive_size"] for c in cases],
                 "seconds": [c["elapsed_seconds"] for c in cases],
             }
@@ -141,7 +141,7 @@ def compare(studies, baseline_name, output_dir, alpha=0.05):
                 "hv_mean": mean(m["hv"]), "hv_std": _sd(m["hv"]),
                 "igd_plus_mean": mean(m["igd"]), "igd_plus_std": _sd(m["igd"]),
                 "cmax_best": min(m["cmax"]), "cmax_mean": mean(m["cmax"]),
-                "twt_best": min(m["twt"]), "twt_mean": mean(m["twt"]),
+                "total_workload_best": min(m["total_workload"]), "total_workload_mean": mean(m["total_workload"]),
                 "archive_mean": mean(m["archive"]), "seconds_mean": mean(m["seconds"]),
                 "hv_vs_baseline": "", "hv_p": "", "igd_vs_baseline": "", "igd_p": "",
                 "c_variant_over_baseline": "", "c_baseline_over_variant": "",
@@ -195,7 +195,7 @@ def write_markdown(path, rows, names, baseline_name, tally, alpha, studies, init
         lines.append(f"| {name} | {t['hv']['+']}/{t['hv']['=']}/{t['hv']['-']} | "
                      f"{t['igd']['+']}/{t['igd']['=']}/{t['igd']['-']} |")
     lines += ["", "## Chi tiết theo instance", "",
-              f"| Instance | Study | HV@{initial_nfe} | HV cuối ± SD | IGD+ ± SD | Cmax tốt nhất / TB | TWT TB | C(biến thể, base) | C(base, biến thể) |",
+              f"| Instance | Study | HV@{initial_nfe} | HV cuối ± SD | IGD+ ± SD | Cmax tốt nhất / TB | Workload TB | C(biến thể, base) | C(base, biến thể) |",
               "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for row in rows:
         hv_mark = f" {row['hv_vs_baseline']}" if row["hv_vs_baseline"] else ""
@@ -206,7 +206,7 @@ def write_markdown(path, rows, names, baseline_name, tally, alpha, studies, init
             f"| {row['instance']} | {row['study']} | {row['hv_initial_mean']:.4f} | "
             f"{row['hv_mean']:.4f} ± {row['hv_std']:.4f}{hv_mark} | "
             f"{row['igd_plus_mean']:.4f} ± {row['igd_plus_std']:.4f}{igd_mark} | "
-            f"{row['cmax_best']} / {row['cmax_mean']:.1f} | {row['twt_mean']:.0f} | "
+            f"{row['cmax_best']} / {row['cmax_mean']:.1f} | {row['total_workload_mean']:.0f} | "
             + (cov if cov else " | ") + " |")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 

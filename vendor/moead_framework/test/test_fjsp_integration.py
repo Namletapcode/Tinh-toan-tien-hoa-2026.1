@@ -60,7 +60,7 @@ def test_evaluate_decodes_once_for_two_objectives_and_keeps_owned_integer_genes(
     with patch(PROBLEM_MODULE + ".decode", wraps=decode) as calls:
         solution = problem.evaluate(vector)
         assert calls.call_count == problem.evaluation_count == 1
-    assert solution.F == [66, 28]
+    assert solution.F == [66, 127]
     assert np.issubdtype(solution.decision_vector.dtype, np.integer)
     vector[0] = 99
     problem.validate_solution(solution)
@@ -87,7 +87,7 @@ def test_evaluate_refreshes_existing_solution_without_using_old_cache(instance):
 @pytest.mark.parametrize("index", [0, 1])
 def test_scalar_f_accessor_has_explicit_single_call_cost(instance, index):
     problem = FJSPProblem(instance)
-    assert problem.f(index, hand_vector()) == [66, 28][index]
+    assert problem.f(index, hand_vector()) == [66, 127][index]
     assert problem.evaluation_count == 1
 
 
@@ -316,7 +316,7 @@ def test_cli_exports_replayable_solutions_and_refuses_overwrite(tmp_path, instan
     saved = output.read_bytes()
     data = json.loads(saved)
     assert summary["actual_evaluations"] == data["run"]["actual_evaluations"] == 13
-    assert data["run"]["objective_names"] == ["makespan", "twt"]
+    assert data["run"]["objective_names"] == ["makespan", "total_workload"]
     assert data["index_base"] == 0 and len(data["weights"]) == 3
     assert len(data["solutions"]) == summary["archive_size"] > 0
     mk01 = load_instance(DATA_MAIN / "Brandimate1993/Loose/Mk01/Mk01.fjs")
